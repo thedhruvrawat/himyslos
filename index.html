@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dead work in a P/D KV send queue (toy model)</title>
+<style>
+  * { border-radius: 0 !important; }
+  input[type=range] { -webkit-appearance: none; appearance: none; height: 6px; background: #3a4452; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 20px; background: #4a9eff; border: 0; }
+  input[type=checkbox] { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border: 2px solid #4a9eff; background: #0f1620; vertical-align: -3px; box-sizing: border-box; }
+  input[type=checkbox]:checked { background: #4a9eff content-box; padding: 3px; }
+  :root { --bg: #0b0e12; --panel: #141920; --panel2: #1a2029; --line: #29313c; --text: #e8ecf1; --muted: #a3adba; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden;
+    font-family: "Segoe UI", "Helvetica Neue", system-ui, -apple-system, Arial, sans-serif; color: var(--text); }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  #cv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  #controls { position: absolute; left: 32px; right: 32px; top: 900px; display: flex; flex-direction: column; gap: 10px; font-size: 20px; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .grp { display: flex; align-items: center; gap: 9px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 0; padding: 7px 12px; }
+  .grp .lab { color: var(--muted); font-size: 19px; }
+  .val { min-width: 54px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  button { font: inherit; font-size: 19px; color: var(--text); background: var(--panel2); border: 1px solid #333d4a;
+    border-radius: 0; padding: 5px 14px; cursor: pointer; transition: background .15s, border-color .15s, transform .08s; }
+  button:hover { background: #232b36; border-color: #4a5666; }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: #1f4f78; border-color: #3A93DB; min-width: 96px; font-weight: 600; }
+  button.on { background: #234a6b; border-color: #3A93DB; }
+  input[type=range] { width: 128px; accent-color: #3A93DB; }
+  .grp, button, label.tog, .lab { white-space: nowrap; }
+  input[type=number] { font: inherit; font-size: 19px; width: 76px; background: var(--panel2); color: var(--text);
+    border: 1px solid #333d4a; border-radius: 0; padding: 3px 8px; }
+  label.tog { display: flex; align-items: center; gap: 7px; cursor: pointer; color: var(--text); font-size: 19px; }
+  label.tog input { width: 20px; height: 20px; accent-color: #3A93DB; }
+  #footer { position: absolute; left: 32px; right: 32px; top: 1044px; height: 30px; display: flex;
+    justify-content: space-between; align-items: center; font-size: 18px; color: var(--muted); }
+  #footer .ill { color: var(--text); font-weight: 600; }
+  kbd { font: inherit; font-size: 15px; border: 1px solid #3a4452; border-bottom-width: 2px; border-radius: 0;
+    padding: 0 5px; color: var(--text); background: var(--panel2); }
+  body.test { overflow: auto; background: #fff; color: #111; }
+  body.test #stage { display: none; }
+  #test-out { display: none; font: 14px/1.4 Consolas, "Courier New", monospace; white-space: pre; padding: 16px; }
+  body.test #test-out { display: block; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="controls">
+    <div class="row">
+      <div class="grp">
+        <button id="bDefaults" title="Restore all settings to their defaults">Defaults</button>
+        <button id="bPlay" class="primary" title="Space">Pause</button>
+        <button id="bStep" title="S: advance to the next event">Step</button>
+        <button id="bReset" title="R: back to t = 0, paused">Reset</button>
+        <button id="bReplay" title="P: same seed, from t = 0, playing">Replay</button>
+        <button id="bEnd" title="E: jump to the end of the run">Skip to end</button>
+      </div>
+      <div class="grp"><span class="lab">Speed</span>
+        <input id="sSpeed" type="range" min="0" max="7" step="1"><span id="vSpeed" class="val"></span></div>
+      <div class="grp"><span class="lab">Seed</span>
+        <button id="bSeedDn" title="Previous seed">&minus;</button>
+        <input id="nSeed" type="number" min="1" max="99999" step="1">
+        <button id="bSeedUp" title="Next seed">+</button></div>
+      <div class="grp" style="display:none"><span class="lab">FIFO lane, late work</span>
+        <button id="mAbort" title="M: dead requests are never sent">Abort</button><button id="mDemote" title="M: dead requests go last, never dropped">Demote</button>
+        <label class="tog" title="Abort mode: a send in flight is stopped when its deadline passes"><input id="cCut" type="checkbox">cut in-flight</label></div>
+    </div>
+    <div class="row">
+      <div class="grp"><span class="lab">Load</span>
+        <input id="sLoad" type="range" min="0.3" max="2.0" step="0.05"><span id="vLoad" class="val"></span>
+        <button id="pre1" title="1">1 Light</button><button id="pre2" title="2">2 Busy</button><button id="pre3" title="3">3 Overload</button></div>
+      <div class="grp"><span class="lab">TTFT budget (small)</span>
+        <input id="sBudget" type="range" min="2" max="12" step="0.5"><span id="vBudget" class="val"></span></div>
+      <div class="grp"><span class="lab">Run length</span>
+        <input id="nRun" type="number" min="10" max="5000" step="10">
+        <label class="tog" title="No end: arrivals never stop"><input id="cCont" type="checkbox">continuous</label></div>
+      <div class="grp"><label class="tog" title="Budgets small : medium : large = 1 : 3 : 5 by KV size. Off: one budget for all, so EDF equals FIFO"><input id="cTwo" type="checkbox">Deadlines scale with size (sized by KV, as in the trace)</label></div>
+    </div>
+  </div>
+  <div id="footer">
+    <span class="ill">Toy model of one KV sender</span>
+    <span>Our lanes (srpt-cap, hot-first): our rules, on a toy queue.</span>
+    <span><kbd>Space</kbd> play &nbsp;<kbd>S</kbd> step &nbsp;<kbd>R</kbd> reset &nbsp;<kbd>P</kbd> replay &nbsp;<kbd>E</kbd> end &nbsp;
+      <kbd>&larr;</kbd><kbd>&rarr;</kbd> speed &nbsp;<kbd>&uarr;</kbd><kbd>&darr;</kbd> lane &nbsp;<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> load &nbsp;<kbd>B</kbd> scoreboard</span>
+  </div>
+</div>
+<div id="test-out"></div>
+<script>
+window.addEventListener("error", (e) => { const o = document.getElementById("test-out"); o.style.cssText = "display:block;position:fixed;left:0;top:0;background:#300;color:#fff;z-index:9"; o.textContent += "ERROR: " + e.message + " line " + e.lineno + "\n"; });
+</script>
+<script>
+"use strict";
+/* =====================================================================================
+   MODEL. Pure, deterministic, no DOM, no wall clock, no Math.random.
+   Time unit: 1 = one mean send time. One serial sender per lane pushes each request's KV
+   cache over the link at a fixed rate, so send time = KV size in these units.
+   Prefill, link latency and the first decode step are fixed delays, the same in every lane:
+     queue entry  t  = arrival + prefill
+     send deadline dl = arrival + TTFT budget - link - decode step
+   so a send that ends by dl gives a first token by the TTFT deadline. Policies see only t and dl.
+   ===================================================================================== */
+const Model = (() => {
+  function rng(seed) { // mulberry32
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function subSeed(seed, salt) {
+    let h = (2166136261 ^ Math.imul(salt, 0x9E3779B1)) >>> 0;
+    h = Math.imul(h ^ (seed >>> 0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+    return h >>> 0;
+  }
+  // KV size: bounded Pareto, shape 1.5, max/min = 15, scaled so the mean is exactly 1.
+  const ALPHA = 1.5, SPAN = 15;
+  const MEAN_UNIT = ALPHA / (ALPHA - 1) * (1 - Math.pow(1 / SPAN, ALPHA - 1)) / (1 - Math.pow(1 / SPAN, ALPHA));
+  const SIZE_MIN = 1 / MEAN_UNIT;
+  const sampleSize = (u) => SIZE_MIN * Math.pow(1 - u * (1 - Math.pow(1 / SPAN, ALPHA)), -1 / ALPHA);
+  // Deadline classes by KV size (as in our experiments: budgets 2, 6, 10 s by prompt length, ratio 1 : 3 : 5).
+  // Thresholds are the terciles of the size distribution, computed once from its inverse CDF.
+  const Q = [sampleSize(1 / 3), sampleSize(2 / 3)], CLASS_MULT = [1, 3, 5];
+  const sizeClass = (size) => (size < Q[0] ? 0 : size < Q[1] ? 1 : 2);
+  const cdf = (x) => (1 - Math.pow(SIZE_MIN / x, ALPHA)) / (1 - Math.pow(1 / SPAN, ALPHA));
+  const LEGACY_LOOSE = 3; // v1 random two-class mode, kept only for the v1 regression test
+  const DELAYS = { prefill: 0.5, link: 0.4, decode: 0.2 };
+  const NONE = Object.freeze({ id: -1, tArr: Infinity, t: Infinity, dl: Infinity, size: 0 });
+
+  // Seeded arrival stream, generated lazily and shared read-only by all lanes. Separate PRNG
+  // streams for gaps, sizes and classes. Arrivals stop after p.runLen (0 = never).
+  function makeStream(p) {
+    const rg = rng(subSeed(p.seed, 1)), rs = rng(subSeed(p.seed, 2)), rc = rng(subSeed(p.seed, 3));
+    const d = { ...DELAYS, ...(p.delays || {}) }, post = d.link + d.decode;
+    const end = p.runLen > 0 ? p.runLen : Infinity;
+    const list = []; let tArr = 0, closed = false;
+    function get(i) {
+      while (list.length <= i && !closed) {
+        tArr += -Math.log(1 - rg()) / p.load; // mean size 1, so arrival rate = offered load
+        if (tArr > end) { closed = true; break; }
+        const size = sampleSize(rs()), u = rc();
+        let cls = 0, budget = p.budgets ? p.budgets[0] : p.budget;
+        if (p.legacy2) { cls = u < 0.5 ? 0 : 1; budget = cls ? p.budget * LEGACY_LOOSE : p.budget; }
+        else if (p.sizeScaled) { cls = sizeClass(size); budget = p.budgets ? p.budgets[cls] : p.budget * CLASS_MULT[cls]; }
+        const tb = p.tauBudget ?? p.budget, tau = p.legacy2 ? budget : (p.sizeScaled ? tb * CLASS_MULT[cls] : tb);
+        list.push(Object.freeze({ id: list.length, tArr, t: tArr + d.prefill, size, cls, budget, tau,
+          dlTTFT: tArr + budget, dl: tArr + budget - post }));
+      }
+      return i < list.length ? list[i] : NONE;
+    }
+    return { get, list, d, post, end };
+  }
+
+  // Tie rules, pinned here: late(r, now) <=> now >= dl. met <=> send end <= dl.
+  const late = (r, now) => now >= r.dl;
+
+  // Base orders: rank (lower = sent first, ties by id). No policy interrupts a send in flight,
+  // except live-before-dead in abort mode, which may cut a send at its deadline (cut toggle).
+  const BASE = {
+    fifo: { rank: (r) => [r.t], eligible: () => true, abort: false },
+    edf:  { rank: (r) => [r.dl], eligible: () => true, abort: false },
+    srpt: { rank: (r) => [r.size], eligible: () => true, abort: false },
+    // srpt-cap (ours): the same cap tier as hot-first first (earliest cap), then fewest KV bytes first. Never drops.
+    srpt_cap: { rank: (r, now) => (now > capOf(r) ? [0, capOf(r), r.t] : [1, r.size, r.t]), eligible: () => true, abort: false },
+  };
+  // Live-before-dead: one wrapper around any base order. Live requests first, in base order; then
+  // (demote) the dead ones, in base order, never dropped; or (abort) dead ones never start and are dropped.
+  function liveBeforeDead(base, mode) {
+    return { rank: (r, now) => [late(r, now) ? 1 : 0, ...base.rank(r, now)],
+      eligible: mode === "abort" ? (r, now) => !late(r, now) : base.eligible, abort: mode === "abort" };
+  }
+  // Value of a first token whose send ends at e: 1 if on time, else exp(-lateness / tau), tau = class budget.
+  const value = (r, e) => (e <= r.dl ? 1 : Math.exp(-(e - r.dl) / r.tau));
+  // Hot-first, the rule of our design on this model's units (send rate 1, so bytes = seconds). At each pick,
+  // for request i: p = its size, f = now + p (its send end if it goes now), W = the other queued work (it waits
+  // that long if everyone else goes first), h = [V(f) - V(f + W)] / p: the value it loses by waiting, per unit
+  // of its own work. Cap c = dl + 2 x class budget (tau = budget here). Smallest key first, ties by arrival:
+  //   (0, c)        past its cap: earliest cap first (bounds the tail);
+  //   (1, -h)       h > 0: largest h first;
+  //   (2, dl)       h = 0 and still on time: earliest deadline first;
+  //   (3, (f-dl)/tau) otherwise: least normalized lateness first. Never drops.
+  const capOf = (r) => r.dl + 2 * r.tau; // tau = the class budget in every mode of this demo, so this is d + 2B
+  const hotIndex = (r, now, Q) => (value(r, now + r.size) - value(r, now + r.size + (Q - r.size))) / r.size;
+  function hotKey(r, now, Q) {
+    if (now > capOf(r)) return [0, capOf(r), r.t];
+    const h = hotIndex(r, now, Q);
+    if (h > 0) return [1, -h, r.t];
+    if (now + r.size <= r.dl) return [2, r.dl, r.t];
+    return [3, (now + r.size - r.dl) / r.tau, r.t];
+  }
+  const HOT = { ctx: (queue) => queue.reduce((a, r) => a + r.size, 0), rank: hotKey, eligible: () => true, abort: false };
+  // Deliberately wrong policies, used only to show that the test-mode checker catches violations.
+  const BROKEN = {
+    hot_without_per_work: [{ ctx: HOT.ctx, rank: (r, now, W) => [0, -(value(r, now + r.size) - value(r, now + W)), r.t], eligible: () => true, abort: false }, { base: "hot", lbd: null }],
+    abort_ignores_deadline: [{ rank: (r) => [r.t], eligible: () => true, abort: false }, { base: "fifo", lbd: "abort" }],
+    demote_that_drops:      [liveBeforeDead(BASE.fifo, "abort"), { base: "fifo", lbd: "demote" }],
+    dead_before_live:       [BASE.edf, { base: "edf", lbd: "demote" }],
+    lazy_fifo:              [{ rank: (r) => [r.t], eligible: (r) => r.id % 2 === 0, abort: false }, { base: "fifo", lbd: null }],
+    largest_first:          [{ rank: (r) => [-r.size], eligible: () => true, abort: false }, { base: "srpt_cap", lbd: null }],
+  };
+  function cmp(a, b) { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; }
+  function select(pol, queue, now) {
+    let best = -1, bk = null;
+    const ctx = pol.ctx ? pol.ctx(queue) : null;
+    for (let i = 0; i < queue.length; i++) {
+      const r = queue[i];
+      if (!pol.eligible(r, now)) continue;
+      const k = pol.rank(r, now, ctx);
+      if (best < 0 || cmp(k, bk) < 0 || (cmp(k, bk) === 0 && r.id < queue[best].id)) { best = i; bk = k; }
+    }
+    return best;
+  }
+  function serviceOrder(pol, queue, now) { // display only
+    const ctx = pol.ctx ? pol.ctx(queue) : null;
+    return queue.slice().sort((a, b) => {
+      const ea = pol.eligible(a, now) ? 0 : 1, eb = pol.eligible(b, now) ? 0 : 1;
+      return (ea - eb) || cmp(pol.rank(a, now, ctx), pol.rank(b, now, ctx)) || a.id - b.id;
+    });
+  }
+
+  class Lane {
+    constructor(pol, stream, opts) {
+      this.pol = pol; this.s = stream; this.cut = !!opts.cut;
+      this.now = 0; this.next = 0; this.queue = []; this.cur = null; this.log = [];
+      this.segs = [];   // finished sends {r, start, end, how} (read by the view only)
+      this.lastOut = 0; // time the last request left this lane's pipeline
+      this.c = { arrived: 0, met: 0, missed: 0, dropped: 0, cutN: 0, busy: 0, dead: 0, cutWaste: 0, value: 0 };
+    }
+    nextDeadline() {
+      if (!this.pol.abort) return Infinity;
+      let m = Infinity;
+      for (const r of this.queue) if (r.dl < m) m = r.dl;
+      if (this.cut && this.cur && this.cur.r.dl < this.cur.end && this.cur.r.dl < m) m = this.cur.r.dl;
+      return m;
+    }
+    nextEventTime() { return Math.min(this.s.get(this.next).t, this.cur ? this.cur.end : Infinity, this.nextDeadline()); }
+    exhausted() { return this.nextEventTime() === Infinity; }
+    advanceTo(T) {
+      for (;;) { const t = this.nextEventTime(); if (t === Infinity || !(t <= T)) break; this.step(t); }
+      if (T > this.now) this.now = T;
+    }
+    step(t) {
+      this.now = t;
+      const c = this.c, L = this.log;
+      // 1. completion first (a send that ends exactly at its deadline meets it)
+      if (this.cur && this.cur.end <= t) {
+        const { r, start, end } = this.cur;
+        c.busy += end - start; c.dead += Math.max(0, end - Math.max(start, r.dl));
+        const met = end <= r.dl; met ? c.met++ : c.missed++; c.value += value(r, end);
+        L.push({ k: "done", id: r.id, t: end, met }); this.segs.push({ r, start, end, how: met ? "met" : "late" });
+        this.lastOut = Math.max(this.lastOut, end + this.s.post); this.cur = null;
+      }
+      // 2. late abort: drop waiting late requests; optionally cut the send in flight
+      if (this.pol.abort) {
+        const keep = [];
+        for (const r of this.queue) {
+          if (late(r, t)) { c.dropped++; L.push({ k: "drop", id: r.id, t }); this.lastOut = Math.max(this.lastOut, t); } else keep.push(r);
+        }
+        this.queue = keep;
+        if (this.cut && this.cur && late(this.cur.r, t)) {
+          const w = t - this.cur.start; c.busy += w; c.cutWaste += w; c.dropped++; c.cutN++;
+          L.push({ k: "cut", id: this.cur.r.id, t }); this.segs.push({ r: this.cur.r, start: this.cur.start, end: t, how: "cut" });
+          this.lastOut = Math.max(this.lastOut, t + this.s.d.link); this.cur = null;
+        }
+      }
+      // 3. arrivals into the send queue (prefill done)
+      while (this.s.get(this.next).t <= t) {
+        const r = this.s.get(this.next++); this.queue.push(r); c.arrived++;
+        L.push({ k: "arr", id: r.id, t: r.t, size: r.size, dl: r.dl, tau: r.tau, budget: r.budget });
+      }
+      // 4. start a send if the sender is free
+      if (!this.cur) {
+        const i = select(this.pol, this.queue, t);
+        if (i >= 0) {
+          const r = this.queue.splice(i, 1)[0];
+          this.cur = { r, start: t, end: t + r.size };
+          L.push({ k: "start", id: r.id, t });
+        }
+      }
+    }
+    busyNow() { return this.c.busy + (this.cur ? this.now - this.cur.start : 0); }
+    deadNow() { return this.c.dead + (this.cur ? Math.max(0, this.now - Math.max(this.cur.start, this.cur.r.dl)) : 0); }
+    // a request counts as missed once its send deadline passes: sent late, waiting late, or in flight late
+    missedNow() {
+      let m = this.c.missed;
+      for (const r of this.queue) if (late(r, this.now)) m++;
+      if (this.cur && late(this.cur.r, this.now)) m++;
+      return m;
+    }
+  }
+
+  // Six lanes in three pairs: each base order, then the same order wrapped by live-before-dead.
+  const LANES = ["fifo", "fifo_lbd", "edf", "srpt_cap", "hot"];
+  const laneSpec = (k, mode) => ({ base: k.replace("_lbd", ""), lbd: k.endsWith("_lbd") ? mode : null });
+  function makeWorld(p) {
+    const stream = makeStream(p), mode = p.lbd || "abort";
+    const lanes = LANES.map((k) => { const s = laneSpec(k, mode);
+      return new Lane(s.base === "hot" ? HOT : s.lbd ? liveBeforeDead(BASE[s.base], s.lbd) : BASE[s.base], stream, p); });
+    const w = {
+      p, stream, lanes, now: 0, finished: false, finishT: Infinity,
+      advanceTo(T) {
+        for (const l of lanes) l.advanceTo(T);
+        this.now = T;
+        if (stream.end < Infinity && lanes.every((l) => l.exhausted())) {
+          this.finishT = Math.max(stream.end, ...lanes.map((l) => l.lastOut));
+          if (this.now >= this.finishT) { this.now = this.finishT; this.finished = true; }
+        }
+      },
+      nextEventTime() { return Math.min(...lanes.map((l) => l.nextEventTime())); },
+      skipToEnd() { if (stream.end === Infinity) return; for (const l of lanes) l.advanceTo(Infinity); this.advanceTo(Math.max(this.now, ...lanes.map((l) => l.lastOut), stream.end)); },
+    };
+    return w;
+  }
+  return { makeStream, BASE, HOT, value, hotIndex, liveBeforeDead, BROKEN, Lane, LANES, laneSpec, makeWorld, serviceOrder, late, DELAYS, Q, CLASS_MULT, sizeClass, cdf };
+})();
+
+/* =====================================================================================
+   CHECKER. Works only from each lane's event log, never from engine internals.
+   spec = { base: "fifo" | "edf" | "srpt_cap" | "hot", lbd: null | "abort" | "demote" }
+   ===================================================================================== */
+const BASE_KEY = { fifo: (e) => e.t, edf: (e) => e.dl, srpt: (e) => e.size }; // independent of the model's ranks
+function checkLane(log, spec, cut, stream, T, cap = 5) {
+  const errs = [];
+  const err = (m) => { if (errs.length < cap) errs.push(m); };
+  const info = new Map(), state = new Map(), waiting = new Set(), key = BASE_KEY[spec.base];
+  let serving = null, i = 0;
+  const cnt = { arr: 0, met: 0, missed: 0, dropped: 0, value: 0 };
+  const abortLane = spec.lbd === "abort";
+  const sendable = (r, t) => (abortLane ? t < r.dl : true);
+  while (i < log.length) {
+    const t = log[i].t;
+    while (i < log.length && log[i].t === t) {
+      const e = log[i++];
+      if (i > 1 && e.t < log[i - 2].t) err(`time goes backwards at id ${e.id}`);
+      if (e.k === "arr") {
+        if (info.has(e.id)) err(`id ${e.id} arrived twice`);
+        info.set(e.id, e); state.set(e.id, "waiting"); waiting.add(e.id); cnt.arr++;
+      } else if (e.k === "start") {
+        if (state.get(e.id) !== "waiting") err(`id ${e.id} started from state ${state.get(e.id)}`);
+        if (serving !== null) err(`start of ${e.id} while ${serving} in service`);
+        const r = info.get(e.id);
+        if (abortLane && !(e.t < r.dl)) err(`abort lane started ${e.id} at/after its deadline`);
+        // order: base order within the live set first; dead set after (demote) or never (abort)
+        let group = [...waiting].map((id) => info.get(id));
+        if (spec.base === "hot") {
+          // independent recomputation of hot-first: cap tier, then index, then EDF, then normalized lateness
+          const Q = group.reduce((a, w) => a + w.size, 0);
+          const V = (w, x) => (x <= w.dl ? 1 : Math.exp(-(x - w.dl) / w.tau));
+          const keyOf = (w) => {
+            const cap = w.dl + 2 * w.tau, f = e.t + w.size;
+            if (e.t > cap) return [0, cap];
+            const h = (V(w, f) - V(w, f + Q - w.size)) / w.size;
+            if (h > 0) return [1, -h];
+            if (f <= w.dl) return [2, w.dl];
+            return [3, (f - w.dl) / w.tau];
+          };
+          const less = (a, b) => a[0] !== b[0] ? a[0] < b[0] : a[1] < b[1] - 1e-12 * (1 + Math.abs(b[1]));
+          let best = null, bk = null;
+          for (const w of group) { const k = keyOf(w); if (!best || less(k, bk) || (!less(bk, k) && w.id < best.id)) { best = w; bk = k; } }
+          const mk = keyOf(r);
+          if (best.id !== e.id && (less(bk, mk) || mk[0] !== bk[0])) err(`order: hot started ${e.id} with key ${mk}, best is ${best.id} with ${bk}`);
+        } else if (spec.base === "srpt_cap") {
+          // independent recomputation: capped (now > dl + 2 tau) first by earliest cap, then fewest bytes, ties by id
+          const kk = (w) => (e.t > w.dl + 2 * w.tau ? [0, w.dl + 2 * w.tau, w.id] : [1, w.size, w.id]);
+          let best = null; for (const w of group) { const a = kk(w), b = best && kk(best); if (!best || a[0] < b[0] || (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && a[2] < b[2])))) best = w; }
+          if (best.id !== e.id) err(`order: srpt_cap started ${e.id}, expected ${best.id}`);
+        } else {
+          if (spec.lbd) { const live = group.filter((w) => e.t < w.dl); group = live.length ? live : (spec.lbd === "demote" ? group : []); }
+          let best = null; for (const w of group) if (!best || key(w) < key(best) || (key(w) === key(best) && w.id < best.id)) best = w;
+          if (!best || best.id !== e.id) err(`order: ${spec.base}${spec.lbd ? "+" + spec.lbd : ""} started ${e.id}, expected ${best ? best.id : "none"}`);
+        }
+        serving = e.id; state.set(e.id, "serving"); waiting.delete(e.id); info.set(e.id, { ...r, start: e.t });
+      } else if (e.k === "done") {
+        const r = info.get(e.id);
+        if (serving !== e.id) err(`done ${e.id} not in service`);
+        if (Math.abs(e.t - (r.start + r.size)) > 1e-9) err(`done ${e.id} at wrong time`);
+        if (e.met !== (e.t <= r.dl)) err(`done ${e.id} met flag wrong`);
+        e.met ? cnt.met++ : cnt.missed++; cnt.value += e.t <= r.dl ? 1 : Math.exp(-(e.t - r.dl) / r.tau);
+        state.set(e.id, "done"); serving = null;
+      } else if (e.k === "drop" || e.k === "cut") {
+        if (!abortLane) err(`${spec.base}${spec.lbd ? "+" + spec.lbd : ""} lane dropped request ${e.id}`);
+        const r = info.get(e.id);
+        if (e.k === "drop" && state.get(e.id) !== "waiting") err(`drop of ${e.id} not waiting`);
+        if (e.k === "cut") { if (!cut) err(`cut of ${e.id} with cutting off`); if (serving !== e.id) err(`cut of ${e.id} not in service`); serving = null; }
+        if (r && e.t !== r.dl) err(`${e.k} of ${e.id} not at its deadline`);
+        cnt.dropped++; state.set(e.id, "dropped"); waiting.delete(e.id);
+      }
+    }
+    if (serving === null) for (const id of waiting) if (sendable(info.get(id), t)) { err(`idle at t=${t.toFixed(3)} while ${id} waits`); break; }
+    if (abortLane) for (const id of waiting) if (t >= info.get(id).dl) { err(`late ${id} still waiting at t=${t.toFixed(3)}`); break; }
+  }
+  let nTrue = 0;
+  for (let j = 0; ; j++) { const r = stream.get(j); if (r.id < 0 || !(r.t <= T)) break; nTrue++;
+    const a = info.get(r.id); if (!a || a.t !== r.t || a.size !== r.size || a.dl !== r.dl) { err(`arrival ${r.id} missing or altered`); break; } }
+  if (nTrue !== cnt.arr) err(`admitted ${cnt.arr} of ${nTrue} arrivals`);
+  let inSvc = 0; for (const s of state.values()) if (s === "serving") inSvc++;
+  if (cnt.met + cnt.missed + cnt.dropped + waiting.size + inSvc !== cnt.arr) err("accounting does not close");
+  return { errs, cnt };
+}
+
+function runTests() {
+  const out = [], P = (s) => out.push(s), t0 = performance.now();
+  const PRESETS = { light: 0.6, busy: 0.95, overload: 1.5 };
+  const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8], MODES = ["abort", "demote"];
+  const T = 300, BUDGET = 5, L = Model.LANES;
+  const inv = { classes: 0, identical: 0, idle: 0, abortStart: 0, noDrop: 0, order: 0, account: 0, other: 0, fifoRef: 0,
+    chunk: 0, edfEqFifo: 0, replay: 0, shift: 0, drain: 0 };
+  const failures = [], agg = {}, cls = [0, 0, 0];
+  let runs = 0;
+  const classify = (m) => /idle/.test(m) ? "idle" : /abort lane started/.test(m) ? "abortStart" : /order:/.test(m) ? "order" :
+    /dropped request/.test(m) ? "noDrop" : /accounting|arrived twice|admitted|missing/.test(m) ? "account" : "other";
+  const sig = (log) => log.map((e) => `${e.k}:${e.id}:${e.t}`).join("|");
+  const fail = (k, msg) => { inv[k]++; failures.push(msg); };
+  const checkWorld = (w, tag, Tc) => {
+    const arrSigs = [];
+    w.lanes.forEach((ln, k) => {
+      const spec = Model.laneSpec(L[k], w.p.lbd), res = checkLane(ln.log, spec, w.p.cut, w.stream, Tc);
+      for (const m of res.errs) fail(classify(m), `${tag} ${L[k]}: ${m}`);
+      if (res.cnt.met !== ln.c.met || res.cnt.missed !== ln.c.missed || res.cnt.dropped !== ln.c.dropped || res.cnt.arr !== ln.c.arrived ||
+          Math.abs(res.cnt.value - ln.c.value) > 1e-9)
+        fail("account", `${tag} ${L[k]}: engine counters disagree with log`);
+      arrSigs.push(ln.log.filter((e) => e.k === "arr").map((e) => `${e.id}:${e.t}:${e.size}:${e.dl}`).join("|"));
+    });
+    if (new Set(arrSigs).size !== 1) fail("identical", `${tag}: lanes saw different arrivals`);
+  };
+
+  for (const mode of MODES) for (const [pname, load] of Object.entries(PRESETS)) for (const seed of SEEDS) for (const cut of [true, false]) for (const sized of [true, false]) {
+    const p = { seed, load, budget: BUDGET, sizeScaled: sized, cut, runLen: 0, lbd: mode };
+    const tag = `${mode} ${pname} seed ${seed} cut ${cut} sized ${sized}`;
+    const w = Model.makeWorld(p); w.advanceTo(T); runs++;
+    checkWorld(w, tag, T);
+    { const d = w.stream.d; w.lanes.forEach((ln, k) => { for (const e of ln.log) if (e.k === "arr") {
+        const b = e.dl - (e.t - d.prefill) + w.stream.post, want = sized ? BUDGET * Model.CLASS_MULT[Model.sizeClass(e.size)] : BUDGET;
+        if (Math.abs(b - want) > 1e-9) { fail("classes", `${tag} ${L[k]}: request ${e.id} budget ${b} != ${want}`); break; }
+        if (sized && mode === "abort") cls[Model.sizeClass(e.size)]++; } }); }
+    if (sized && cut) w.lanes.forEach((ln, k) => {
+      const a = (agg[`${mode}|${pname}|${L[k]}`] ||= { met: 0, arr: 0, dead: 0, busy: 0, dropped: 0 });
+      a.value = (a.value || 0) + ln.c.value; a.met += ln.c.met; a.arr += ln.c.arrived; a.dead += ln.deadNow(); a.busy += ln.busyNow(); a.dropped += ln.c.dropped;
+    });
+    { const ref = []; let f = 0; for (let j = 0; ; j++) { const r = w.stream.get(j); if (r.id < 0 || !(r.t <= T)) break;
+        const s = Math.max(r.t, f); if (s > T) break; f = s + r.size; ref.push(`${r.id}:${s}`); }
+      const got = w.lanes[0].log.filter((e) => e.k === "start").map((e) => `${e.id}:${e.t}`);
+      if (ref.join("|") !== got.join("|")) fail("fifoRef", `${tag}: FIFO differs from recursion`); }
+    if (!sized && sig(w.lanes[0].log) !== sig(w.lanes[2].log)) fail("edfEqFifo", `${tag}: with one budget, EDF != FIFO`);
+    if (seed <= 3) {
+      const w2 = Model.makeWorld(p); for (let t = 0; t < T; t += 4 / 60) w2.advanceTo(Math.min(t, T)); w2.advanceTo(T);
+      const w3 = Model.makeWorld(p); w3.advanceTo(T);
+      w.lanes.forEach((ln, k) => {
+        if (sig(ln.log) !== sig(w2.lanes[k].log)) fail("chunk", `${tag} ${L[k]}: chunked != one-shot`);
+        if (sig(ln.log) !== sig(w3.lanes[k].log)) fail("replay", `${tag} ${L[k]}: replay differs`);
+      });
+    }
+    if (seed <= 3) {
+      const d = Model.DELAYS, tot = d.prefill + d.link + d.decode;
+      const z = Model.makeWorld({ ...p, delays: { prefill: 0, link: 0, decode: 0 }, budget: BUDGET - tot,
+        budgets: Model.CLASS_MULT.map((m) => (sized ? BUDGET * m : BUDGET) - tot), tauBudget: BUDGET });
+      z.advanceTo(T - d.prefill);
+      const ks = (log, sh) => log.map((e) => `${e.k}:${e.id}:${e.met ?? ""}:${(e.t + sh).toFixed(6)}`).join("|");
+      w.lanes.forEach((ln, k) => { if (ks(ln.log, 0) !== ks(z.lanes[k].log, d.prefill)) fail("shift", `${tag} ${L[k]}: delay shift differs`); });
+    }
+    { const T2 = T + 0.5; w.advanceTo(T2);
+      w.lanes.forEach((ln, k) => { let live = 0; for (const r of ln.queue) if (!Model.late(r, T2)) live++;
+        if (ln.cur && !Model.late(ln.cur.r, T2)) live++;
+        if (ln.c.met + ln.missedNow() + ln.c.dropped + live !== ln.c.arrived) fail("account", `${tag} ${L[k]}: met + missed + dropped + live != arrivals`); }); }
+  }
+  // regression: zero delays + v1 random classes reproduce the v1 table (v1 abort = FIFO + abort, v1 demote = FIFO + demote)
+  const V1 = { "light|fifo": "92.9", "light|edf": "95.5", "light|abort": "95.6", "light|demote": "94.0", "busy|fifo": "71.1", "busy|edf": "75.4",
+    "busy|abort": "89.8", "busy|demote": "87.1", "overload|fifo": "7.5", "overload|edf": "7.7", "overload|abort": "64.9", "overload|demote": "59.2" };
+  let v1bad = 0;
+  for (const [pname, load] of Object.entries(PRESETS)) {
+    const a = { fifo: [0, 0], edf: [0, 0], abort: [0, 0], demote: [0, 0] };
+    for (const mode of MODES) for (const seed of SEEDS) {
+      const w = Model.makeWorld({ seed, load, budget: BUDGET, legacy2: true, cut: true, runLen: 0, lbd: mode, delays: { prefill: 0, link: 0, decode: 0 } });
+      w.advanceTo(T);
+      const add = (nm, ln) => { a[nm][0] += ln.c.met; a[nm][1] += ln.c.arrived; };
+      if (mode === "abort") { add("fifo", w.lanes[0]); add("edf", w.lanes[2]); add("abort", w.lanes[1]); } else add("demote", w.lanes[1]);
+    }
+    for (const k of Object.keys(a)) { const v = (100 * a[k][0] / a[k][1]).toFixed(1); if (v !== V1[`${pname}|${k}`]) { v1bad++; failures.push(`regression ${pname} ${k}: ${v} vs v1 ${V1[`${pname}|${k}`]}`); } }
+  }
+  // drain: finite runs end, every lane empties with the same N, only abort-mode wrapped lanes drop
+  const board = [];
+  for (const mode of MODES) for (const [pname, load] of Object.entries(PRESETS)) for (const seed of SEEDS) for (const cut of [true, false]) {
+    const p = { seed, load, budget: BUDGET, sizeScaled: true, cut, runLen: 150, lbd: mode };
+    const w = Model.makeWorld(p); w.skipToEnd();
+    const tag = `drain ${mode} ${pname} seed ${seed} cut ${cut}`;
+    if (!w.finished) fail("drain", `${tag}: did not finish`);
+    checkWorld(w, tag, Infinity);
+    const n = w.stream.list.length;
+    w.lanes.forEach((ln, k) => {
+      if (ln.queue.length || ln.cur || ln.c.arrived !== n || ln.c.met + ln.c.missed + ln.c.dropped !== n) fail("drain", `${tag} ${L[k]}: not drained or N differs`);
+      if (Model.laneSpec(L[k], mode).lbd !== "abort" && ln.c.dropped) fail("noDrop", `${tag} ${L[k]}: dropped`);
+    });
+    if (pname !== "light" && cut) board.push({ mode, pname, seed, n, finishT: w.finishT, met: w.lanes.map((ln) => ln.c.met / n), val: w.lanes.map((ln) => ln.c.value / n) });
+  }
+  const broken = [["hot_without_per_work", "order: hot"], ["abort_ignores_deadline", "abort lane started"], ["demote_that_drops", "dropped request"], ["dead_before_live", "order"],
+    ["lazy_fifo", "idle"], ["largest_first", "order"]];
+  const caught = broken.map(([bk, pat]) => {
+    const p = { seed: 1, load: 1.5, budget: BUDGET, sizeScaled: true, cut: true, runLen: 0 };
+    const [pol, spec] = Model.BROKEN[bk], s = Model.makeStream(p), ln = new Model.Lane(pol, s, p); ln.advanceTo(T);
+    const res = checkLane(ln.log, spec, true, s, T, 100000);
+    return { bk, ok: res.errs.some((m) => m.includes(pat)), first: res.errs.find((m) => m.includes(pat)) || res.errs[0] || "(no error)" };
+  });
+  const timing = [];
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const w = Model.makeWorld({ seed, load: 1.5, budget: BUDGET, sizeScaled: true, cut: true, runLen: 0, lbd: "demote" });
+    let firstDead = null, gapAt = null;
+    for (let t = 0.25; t <= 120; t += 0.25) {
+      w.advanceTo(t); const f = w.lanes[0];
+      if (firstDead === null && f.deadNow() > 0) firstDead = t;
+      if (gapAt === null && w.lanes[1].c.met - f.c.met >= 3) gapAt = t;
+      if (firstDead !== null && gapAt !== null) break;
+    }
+    timing.push({ seed, firstDead, gapAt });
+  }
+
+  const q1 = Model.cdf(Model.Q[0]), q2 = Model.cdf(Model.Q[1]), nCls = cls[0] + cls[1] + cls[2];
+  if (Math.abs(q1 - 1 / 3) > 1e-12 || Math.abs(q2 - 2 / 3) > 1e-12) fail("classes", `thresholds not at terciles: F = ${q1}, ${q2}`);
+  if (cls.some((c) => Math.abs(c / nCls - 1 / 3) > 0.03)) fail("classes", `class shares off: ${cls.join(",")}`);
+  const total = Object.values(inv).reduce((a, b) => a + b, 0) + v1bad, brokenOk = caught.every((c) => c.ok);
+  const pct = (x) => (100 * x).toFixed(1).padStart(6);
+  const sgn = (x) => `${x >= 0 ? "+" : "-"}${Math.abs(100 * x).toFixed(1)}`.padStart(6);
+  P(`DEMO TEST MODE v5  (toy model output, not measured data)`);
+  P(`lanes: ${L.join(", ")}  (fifo_lbd = FIFO wrapped by live-before-dead; srpt_cap and hot = our two rules on the toy queue)`);
+  P(`value of a request = 1 if on time, else exp(-lateness / tau), tau = its class budget; value delivered = sum / N`);
+  P(`continuous: ${runs} worlds x 5 lanes; live-before-dead mode abort/demote; presets ${JSON.stringify(PRESETS)}; seeds ${SEEDS.join(",")};`);
+  P(`  cut on/off; size classes on/off; horizon ${T}; TTFT budget ${BUDGET} (small), x1 : x3 : x5 by size`);
+  P(`delays (fixed, all lanes): prefill ${Model.DELAYS.prefill}, link ${Model.DELAYS.link}, first decode step ${Model.DELAYS.decode}`);
+  P(`finite runs: run length 150, both modes x presets x seeds x cut, run to the end`);
+  P(``);
+  P(`INVARIANTS (violation counts, 0 = pass)`);
+  P(`  size-class thresholds fixed (terciles, F = ${q1.toFixed(6)}, ${q2.toFixed(6)}; KV size ${Model.Q[0].toFixed(4)}, ${Model.Q[1].toFixed(4)}),`);
+  P(`    same budget per request in every lane, class shares ${cls.map((c) => (c / nCls).toFixed(3)).join(" / ")} ... ${inv.classes}`);
+  P(`  all lanes saw identical arrivals ............ ${inv.identical}`);
+  P(`  sender never idle while a sendable one waits  ${inv.idle}`);
+  P(`  abort mode never starts a dead send ......... ${inv.abortStart}`);
+  P(`  only abort-mode wrapped lanes drop (demote, hot-first and all baselines never drop) ${inv.noDrop}`);
+  P(`  order kept: bases (all waiting), wrapped (live set, then dead set), hot-first (max index, recomputed independently) ${inv.order}`);
+  P(`  every request accounted for exactly once, value sum recomputed .... ${inv.account}   (log replay; met + missed + dropped + live = arrivals)`);
+  P(`  other log consistency (times, met flags) .... ${inv.other}`);
+  P(`  FIFO equals start_i = max(a_i, f_{i-1}) ..... ${inv.fifoRef}`);
+  P(`  one budget for all: EDF equals FIFO ......... ${inv.edfEqFifo}`);
+  P(`  frame-sized steps equal one-shot advance .... ${inv.chunk}`);
+  P(`  replay with same seed is identical .......... ${inv.replay}`);
+  P(`  fixed delays = zero delays with budgets cut by the total delay  ${inv.shift}`);
+  P(`  finite runs finish and drain, same N in every lane  ${inv.drain}`);
+  P(`  zero delays + v1 random classes reproduce the v1 table (12 cells) ${v1bad}`);
+  P(`  checker catches broken policies ............. ${caught.filter((c) => c.ok).length}/${caught.length}`);
+  for (const c of caught) P(`      ${c.bk}: ${c.ok ? "caught" : "MISSED"} (${c.first})`);
+  if (failures.length) { P(`  first failures:`); failures.slice(0, 12).forEach((x) => P(`    ${x}`)); }
+  P(``);
+  const def = board.find((b) => b.mode === "demote" && b.pname === "overload" && b.seed === 1);
+  P(`OVERLOAD RUN RANKING (overload 1.5, budget 5 small, run 150, seed 1, demote mode; N = ${def.n}): by value delivered`);
+  L.map((k, i) => [k, def.val[i], def.met[i]]).sort((a, b) => b[1] - a[1]).forEach(([k, v, m], j) => P(`  ${j + 1}. ${k.padEnd(9)} value ${pct(v)}%   met ${pct(m)}%`));
+  P(``);
+  for (const mode of MODES) for (const pn of ["overload", "busy"]) {
+    const bs = board.filter((b) => b.mode === mode && b.pname === pn);
+    const mean = (arr, k) => bs.reduce((a, x) => a + x[arr][k], 0) / bs.length;
+    P(`FINITE RUNS (${mode} mode for fifo_lbd, ${pn}, cut on, ${bs.length} seeds, run 150): mean over seeds`);
+    P(`  lane        value    met     value: seeds where this lane is best`);
+    L.forEach((k, i) => { const best = bs.filter((x) => x.val[i] >= Math.max(...x.val) - 1e-12).length;
+      P(`  ${k.padEnd(9)} ${pct(mean("val", i))}% ${pct(mean("met", i))}%    ${best}/${bs.length}`); });
+    const iH = L.indexOf("hot");
+    for (const b of ["fifo", "fifo_lbd", "edf", "srpt_cap"]) { const i = L.indexOf(b), g = bs.map((x) => x.val[iH] - x.val[i]);
+      P(`  hot - ${b.padEnd(9)} value ${sgn(g.reduce((a, x) => a + x, 0) / g.length)} points; hot better / tie / worse on ${g.filter((x) => x > 1e-12).length} / ${g.filter((x) => Math.abs(x) <= 1e-12).length} / ${g.filter((x) => x < -1e-12).length} seeds`); }
+    const i0 = L.indexOf("fifo"), i1 = L.indexOf("fifo_lbd"), g1 = bs.map((x) => x.val[i1] - x.val[i0]);
+    P(`  fifo_lbd - fifo  value ${sgn(g1.reduce((a, x) => a + x, 0) / g1.length)} points; better / tie / worse on ${g1.filter((x) => x > 1e-12).length} / ${g1.filter((x) => Math.abs(x) <= 1e-12).length} / ${g1.filter((x) => x < -1e-12).length} seeds`);
+    P(``);
+  }
+  for (const mode of MODES) {
+    P(`CONTINUOUS (${mode} mode for fifo_lbd, size classes, cut on, pooled over ${SEEDS.length} seeds, t <= ${T})`);
+    P(`  preset    lane        value    met   dead/busy  dropped`);
+    for (const pn of Object.keys(PRESETS)) for (const k of L) { const x = agg[`${mode}|${pn}|${k}`];
+      P(`  ${pn.padEnd(9)} ${k.padEnd(9)} ${pct(x.value / x.arr)}% ${pct(x.met / x.arr)}% ${pct(x.dead / x.busy)}% ${pct(x.dropped / x.arr)}%`); }
+    P(``);
+  }
+  P(`TIMING at the default preset (demote mode, sim time units)`);
+  for (const r of timing) P(`  seed ${r.seed}: FIFO first sends dead work at t=${r.firstDead}; FIFO + live-before-dead leads FIFO by 3 met at t=${r.gapAt}; run 150 finishes at t=${(board.find((b) => b.mode === "demote" && b.pname === "overload" && b.seed === r.seed) || {}).finishT?.toFixed(1)}`);
+  P(``);
+  P(`elapsed ${(performance.now() - t0).toFixed(0)} ms`);
+  P(total === 0 && brokenOk ? `RESULT: ALL INVARIANTS PASS` : `RESULT: FAIL`);
+  const el = document.getElementById("test-out");
+  el.textContent = out.join("\n");
+  el.setAttribute("data-result", total === 0 && brokenOk ? "pass" : "fail");
+}
+
+/* =====================================================================================
+   VIEW. Reads model state; never changes it.
+   ===================================================================================== */
+const C = { bg: "#0b0e12", panel: "#141920", panel2: "#1a2029", line: "#29313c", text: "#e8ecf1", muted: "#a3adba",
+  faint: "#7a8494", live: "#009E73", dead: "#D55E00", deadDark: "#7a3400", deadText: "#ff9a5c", sent: "#3A93DB",
+  drop: "#7d8794", chip: "#1f2630", ours: "#3A93DB", oursBg: "#132131", base: "#5d6672" };
+const BASE_TEXT = {
+  fifo: { name: "Stock engine default (SGLang send queue)", sub: "FIFO: send in arrival order", short: "FIFO", order: "arrival" },
+  edf:  { name: "Classic deadline scheduling (EDF)", sub: "earliest deadline first, even if already passed", short: "EDF", order: "deadline" },
+  srpt: { name: "Shortest first (size priority)", sub: "fewest KV bytes first, live or dead; never interrupts a send", short: "shortest first", order: "size" },
+  srpt_cap: { name: "Ours: srpt-cap", sub: "capped first, then fewest KV bytes first; never drops", short: "srpt-cap", ours: true },
+  hot:  { name: "Ours: hot-first", sub: "capped first, then most utility lost per unit of work; never drops", short: "hot-first", ours: true },
+};
+function laneText(key) {
+  const s = Model.laneSpec(key, App.p.lbd), bt = BASE_TEXT[s.base];
+  if (!s.lbd) return { ...bt, ours: !!bt.ours };
+  const rule = s.lbd === "abort" ? `dead ones never sent${App.p.cut ? ", cut at deadline" : ""}` : "late ones go to a low-priority queue, still sent";
+  const nm = s.lbd === "abort" ? "abort at deadline" : "low-priority queue, arrival order";
+  return { name: `${bt.short} + ${nm}`, sub: `on-time first, in ${bt.order} order; ${rule}`, short: `${bt.short} + ${s.lbd}`, ours: false };
+}
+const SPEEDS = [0.5, 1, 2, 3, 4, 6, 8, 12];
+const PRESET_LOADS = { 1: 0.6, 2: 0.95, 3: 1.5 };
+// Default load 1.2: in the default run (seed 1) FIFO meets 62% of deadlines, near the 58% FIFO met on our hardware testbed.
+const DEF = { seed: 1, load: 1.2, budget: 5, speedIdx: 4, cut: true, sizeScaled: true, runLen: 150, lane: 0, lbd: "demote" };
+const FONT = "'Segoe UI', system-ui, sans-serif";
+const f = (w, s) => `${w} ${s}px ${FONT}`;
+
+// layout, logical 1920x1080
+const B = { top: 110, h: 340, nodeY: 166, nodeH: 262 };                 // architecture band
+const R = { top: 512, h: 70, gap: 4, groupGap: 8, trackL: 770, trackR: 1140, sendX: 1180 }; // compact rows
+const S = { metV: 1336, metB: 1346, valV: 1560, valB: 1570, deadV: 1774, deadB: 1784 };   // stat columns in the rows
+const rowY = (i) => R.top + i * (R.h + R.gap) + (i >= 2 ? R.groupGap : 0); // FIFO and its wrapped lane sit together
+
+const App = { p: null, world: null, speedIdx: DEF.speedIdx, playing: true, lastWall: null, lane: DEF.lane,
+  vis: [], bandVis: new Map(), ghosts: [], logPtr: [], snap: false, board: false, lastTs: 0, scale: 1 };
+
+const chipR = (size) => 5 + 10 * Math.sqrt(size);
+const chipRs = (size) => 3 + 6.2 * Math.sqrt(size);
+function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.rect(x, y, w, h); } // sharp corners everywhere
+function hatch(ctx, x, y, w, h, color, gap) {
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.beginPath();
+  for (let d = -h; d < w + h; d += gap) { ctx.moveTo(x + d, y + h); ctx.lineTo(x + d + h, y); }
+  ctx.stroke(); ctx.restore();
+}
+function text(ctx, s, x, y, font, color, align = "left") { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(s, x, y); ctx.textAlign = "left"; }
+
+function drawChip(ctx, r, x, y, now, alpha, rad, opts = {}) {
+  const dead = now >= r.dl;
+  ctx.save(); ctx.globalAlpha = alpha;
+  if (opts.dropped) {
+    ctx.fillStyle = "#2a3039"; ctx.beginPath(); ctx.rect(x - rad, y - rad, 2 * rad, 2 * rad); ctx.fill();
+    ctx.strokeStyle = C.drop; ctx.lineWidth = 2.5; ctx.stroke();
+    const q = rad * 0.45; ctx.beginPath(); ctx.moveTo(x - q, y - q); ctx.lineTo(x + q, y + q); ctx.moveTo(x + q, y - q); ctx.lineTo(x - q, y + q); ctx.stroke();
+    ctx.restore(); return;
+  }
+  const lw = Math.max(2.5, rad * 0.26);
+  if (dead) {
+    ctx.beginPath(); ctx.rect(x - rad, y - rad, 2 * rad, 2 * rad); ctx.fillStyle = C.dead; ctx.fill();
+    ctx.save(); ctx.clip(); hatch(ctx, x - rad, y - rad, 2 * rad, 2 * rad, C.deadDark, Math.max(5, rad * 0.45)); ctx.restore();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = C.deadText; ctx.beginPath(); ctx.rect(x - rad, y - rad, 2 * rad, 2 * rad); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.rect(x - rad, y - rad, 2 * rad, 2 * rad); ctx.fillStyle = C.chip; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = "#323c48"; ctx.stroke();
+    const fr = Math.max(0, Math.min(1, (r.dl - now) / (r.dl - r.tArr)));
+    ctx.fillStyle = C.live; ctx.fillRect(x - rad, y + rad - lw, 2 * rad * fr, lw); // slack bar along the bottom
+  }
+  if (App.p.sizeScaled && rad >= 7 && r.cls >= 0) classMark(ctx, r.cls, x, y, Math.max(2.4, rad * 0.25), dead ? "#1b0d03" : C.text);
+  ctx.restore();
+}
+function classMark(ctx, cls, x, y, m, col) { // small: solid square, medium: hollow square, large: solid triangle
+  ctx.save(); ctx.lineWidth = 1.8; ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineJoin = "miter"; ctx.beginPath();
+  if (cls === 0) { ctx.rect(x - m, y - m, 2 * m, 2 * m); ctx.fill(); }
+  else if (cls === 1) { ctx.rect(x - m, y - m, 2 * m, 2 * m); ctx.stroke(); }
+  else { ctx.moveTo(x - m * 1.2, y + m); ctx.lineTo(x + m * 1.2, y + m); ctx.lineTo(x, y - m * 1.2); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
+function badge(ctx, ours, x, y, small) { // returns width
+  const label = ours ? "OURS" : "BASELINE", fs = small ? 15 : 17;
+  ctx.font = f(700, fs); const w = ctx.measureText(label).width + 16, h = fs + 9;
+  rrect(ctx, x, y - h + 5, w, h, 6);
+  if (ours) { ctx.fillStyle = C.ours; ctx.fill(); ctx.fillStyle = "#06121f"; }
+  else { ctx.strokeStyle = "#5d6672"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = C.muted; }
+  ctx.fillText(label, x + 8, y); return w;
+}
+function tick(ctx, x, y, ok, rad) {
+  ctx.save(); ctx.beginPath(); ctx.rect(x - rad, y - rad, 2 * rad, 2 * rad); ctx.fillStyle = ok ? C.live : C.dead; ctx.fill();
+  ctx.strokeStyle = "#0b0e12"; ctx.lineWidth = rad * 0.28; ctx.lineCap = "butt"; ctx.lineJoin = "miter"; ctx.beginPath();
+  if (ok) { ctx.moveTo(x - rad * 0.45, y + rad * 0.02); ctx.lineTo(x - rad * 0.1, y + rad * 0.38); ctx.lineTo(x + rad * 0.48, y - rad * 0.36); }
+  else { const q = rad * 0.38; ctx.moveTo(x - q, y - q); ctx.lineTo(x + q, y + q); ctx.moveTo(x + q, y - q); ctx.lineTo(x - q, y + q); }
+  ctx.stroke(); ctx.restore();
+}
+
+function resetWorld(play) {
+  App.world = Model.makeWorld(App.p);
+  App.vis = Model.LANES.map(() => new Map()); App.bandVis = new Map(); App.ghosts = []; App.logPtr = Model.LANES.map(() => 0);
+  App.playing = play; App.lastWall = null; App.board = false; App.boardShown = false; syncUI(); persist();
+}
+
+function layoutQueue(order, x0, xHead, cy, radF, gap) { // right-aligned at xHead, overflow at x0
+  let x = xHead, prevR = 0; const shown = []; let hidden = 0;
+  for (let j = 0; j < order.length; j++) {
+    const r = order[j], rad = radF(r.size);
+    const cx = j === 0 ? x - rad : x - prevR - gap - rad;
+    if (cx - rad < x0 + 58) { hidden = order.length - j; break; }
+    shown.push({ r, x: cx, y: cy, rad }); x = cx; prevR = rad;
+  }
+  return { shown, hidden };
+}
+function drawQueue(ctx, lay, vis, now, dtWall, x0, cy, ln) {
+  const k = App.snap ? 1 : 1 - Math.exp(-dtWall * 9), seen = new Set();
+  for (const c of lay.shown) {
+    let v = vis.get(c.r.id);
+    if (!v) { v = { x: App.snap ? c.x : x0 + 30 }; vis.set(c.r.id, v); }
+    v.x += (c.x - v.x) * k; seen.add(c.r.id);
+  }
+  for (const id of [...vis.keys()]) if (!seen.has(id)) { if (!ln.queue.some((r) => r.id === id)) vis.delete(id); else vis.get(id).x = x0 + 30; }
+  for (let j = lay.shown.length - 1; j >= 0; j--) { const c = lay.shown[j]; drawChip(ctx, c.r, vis.get(c.r.id).x, cy, now, 1, c.rad); }
+  if (lay.hidden > 0) {
+    rrect(ctx, x0 - 4, cy - 19, 58, 38, 19); ctx.fillStyle = C.panel2; ctx.fill(); ctx.strokeStyle = "#3a4452"; ctx.lineWidth = 2; ctx.stroke();
+    text(ctx, `+${lay.hidden}`, x0 + 25, cy + 7, f(600, 19), C.text, "center");
+  }
+}
+
+function harvestLogs(wallNow) { // turn new drop/cut events into short ghosts (view only)
+  App.world.lanes.forEach((ln, i) => {
+    for (; App.logPtr[i] < ln.log.length; App.logPtr[i]++) {
+      const e = ln.log[App.logPtr[i]];
+      if (App.snap || (e.k !== "drop" && e.k !== "cut")) continue;
+      const v = App.vis[i].get(e.id), r = App.world.stream.list[e.id];
+      App.ghosts.push({ lane: i, r, x: e.k === "cut" ? R.sendX : (v ? v.x : R.trackL + 30), y: rowY(i) + 29, w0: wallNow, kind: e.k });
+    }
+  });
+}
+
+/* ---------- the architecture band: one lane, the whole P/D pipeline ---------- */
+function drawBand(ctx, now, dtWall) {
+  const w = App.world, ln = w.lanes[App.lane], key = Model.LANES[App.lane], lt = laneText(key), s = w.stream, d = s.d;
+  rrect(ctx, 32, B.top, 1856, B.h, 18); ctx.fillStyle = lt.ours ? C.oursBg : C.panel; ctx.fill();
+  if (lt.ours) { ctx.strokeStyle = "#2b5a85"; ctx.lineWidth = 2; ctx.stroke(); }
+  // header
+  text(ctx, "PIPELINE VIEW", 56, B.top + 38, f(600, 18), C.faint);
+  let x = 56 + 150; x += badge(ctx, lt.ours, x, B.top + 38, false) + 12;
+  text(ctx, lt.name, x, B.top + 39, f(700, 26), C.text);
+  text(ctx, "↑ ↓ or click a lane below to switch", 1866, B.top + 38, f(400, 18), C.faint, "right");
+  const cy = B.nodeY + B.nodeH / 2 + 14, nt = B.nodeY, nb = B.nodeY + B.nodeH;
+  // nodes
+  const node = (x0, x1, label) => { rrect(ctx, x0, nt, x1 - x0, B.nodeH, 16); ctx.fillStyle = "#10151b"; ctx.fill(); ctx.strokeStyle = "#2f3945"; ctx.lineWidth = 2; ctx.stroke();
+    text(ctx, label, x0 + 18, nt + 30, f(700, 19), C.muted); };
+  node(48, 1068, "PREFILL NODE"); node(1334, 1872, "DECODE NODE");
+  const box = (x0, x1, y0, y1, label) => { rrect(ctx, x0, y0, x1 - x0, y1 - y0, 12); ctx.fillStyle = "#171d25"; ctx.fill(); ctx.strokeStyle = "#2a333e"; ctx.lineWidth = 1.5; ctx.stroke();
+    text(ctx, label, x0 + 14, y0 + 26, f(600, 18), C.text); };
+  // GPU: prefill compute
+  box(64, 290, nt + 46, nb - 14, "GPU: prefill");
+  text(ctx, "builds the KV cache", 78, nt + 98, f(400, 18), C.faint);
+  const pre = []; for (let j = ln.next; ; j++) { const r = s.get(j); if (!(r.tArr <= now)) break; pre.push(r); }
+  pre.slice(0, 6).forEach((r, j) => { const px = 112 + (j % 3) * 62, py = cy + 26 + Math.floor(j / 3) * 54, rad = Math.min(24, chipR(r.size));
+    drawChip(ctx, r, px, py, now, 1, rad); const fr = (now - r.tArr) / d.prefill;
+    ctx.fillStyle = "#9fb3c8"; ctx.fillRect(px - rad, py + rad + 4, 2 * rad * Math.min(1, fr), 3); });
+  if (pre.length > 6) text(ctx, `+${pre.length - 6}`, 270, nb - 26, f(600, 18), C.text, "right");
+  // engine: KV send queue and serial sender
+  box(306, 1000, nt + 46, nb - 14, "Serving engine: KV send queue");
+  text(ctx, "serial sender", 920, nt + 72, f(600, 18), C.text, "center");
+  const order = Model.serviceOrder(ln.pol, ln.queue, now);
+  const lay = layoutQueue(order, 322, 852, cy, (z) => chipR(z), 7);
+  drawQueue(ctx, lay, App.bandVis, now, dtWall, 322, cy, ln);
+  if (lay.shown.length && now >= lay.shown[0].r.dl && ln.pol.eligible(lay.shown[0].r, now)) {
+    const hx = App.bandVis.get(lay.shown[0].r.id).x;
+    text(ctx, "dead, sent next", Math.min(hx + 50, 858), cy - lay.shown[0].rad - 12, f(600, 18), C.deadText, "right");
+  }
+  const cur = ln.cur, deadNow = cur && now >= cur.r.dl, wx = 920;
+  rrect(ctx, wx - 54, cy - 54, 108, 108, 22); ctx.fillStyle = deadNow ? "#2a1a12" : C.panel2; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = deadNow ? C.dead : "#3a4452"; ctx.stroke();
+  if (cur) {
+    const fr = Math.min(1, (now - cur.start) / cur.r.size);
+    ctx.fillStyle = "#2c3540"; ctx.fillRect(wx - 44, cy + 40, 88, 6);
+    ctx.fillStyle = deadNow ? C.dead : C.sent; ctx.fillRect(wx - 44, cy + 40, 88 * fr, 6);
+    drawChip(ctx, cur.r, wx, cy, now, 1, Math.min(34, chipR(cur.r.size)));
+  }
+  text(ctx, cur ? (deadNow ? "SENDING DEAD WORK" : "sending") : "idle", wx, nb - 26, f(700, 18), deadNow ? C.deadText : C.faint, "center");
+  // NICs and the link
+  const nic = (x0, lbl) => { rrect(ctx, x0, cy - 34, 46, 68, 10); ctx.fillStyle = "#1b2a38"; ctx.fill(); ctx.strokeStyle = "#3b5875"; ctx.lineWidth = 2; ctx.stroke();
+    text(ctx, lbl, x0 + 23, cy + 6, f(700, 15), "#cfe0f0", "center"); };
+  nic(1012, "NIC"); nic(1346, "NIC");
+  const l0 = 1062, l1 = 1342;
+  rrect(ctx, l0, cy - 16, l1 - l0, 32, 16); ctx.fillStyle = "#0f1a24"; ctx.fill(); ctx.strokeStyle = "#2d4a63"; ctx.lineWidth = 2; ctx.stroke();
+  text(ctx, "network link", (l0 + l1) / 2, cy - 30, f(600, 18), C.text, "center");
+  text(ctx, `latency ${d.link}`, (l0 + l1) / 2, cy + 46, f(400, 17), C.faint, "center");
+  // KV chunks on the wire: emitted on a fixed grid during each send, each takes `link` to cross
+  const CH = 0.075, segs = [];
+  for (let j = ln.segs.length - 1; j >= 0 && ln.segs[j].end > now - d.link; j--) segs.push(ln.segs[j]);
+  if (cur) segs.push({ r: cur.r, start: cur.start, end: now });
+  ctx.save(); rrect(ctx, l0, cy - 16, l1 - l0, 32, 16); ctx.clip();
+  for (const g of segs) {
+    const a = Math.max(g.start, now - d.link), b = Math.min(g.end, now);
+    for (let k = Math.ceil(a / CH); k * CH <= b; k++) {
+      const tau = k * CH, ph = (now - tau) / d.link; if (ph < 0 || ph > 1) continue;
+      const px = l0 + 8 + (l1 - l0 - 30) * ph;
+      rrect(ctx, px, cy - 8, 16, 16, 4); ctx.fillStyle = tau >= g.r.dl ? C.dead : C.sent; ctx.fill();
+    }
+  }
+  ctx.restore();
+  // decode GPU: KV memory receiving the cache, then first token
+  box(1406, 1640, nt + 46, nb - 14, "GPU: KV memory");
+  const inMem = [];
+  if (cur && now - d.link > cur.start) inMem.push({ r: cur.r, fr: Math.min(1, (now - d.link - cur.start) / cur.r.size), st: "receiving" });
+  for (let j = ln.segs.length - 1; j >= 0 && ln.segs[j].end > now - s.post; j--) {
+    const g = ln.segs[j]; if (g.how === "cut") continue;
+    if (now - d.link > g.start) inMem.push({ r: g.r, fr: Math.min(1, (now - d.link - g.start) / (g.end - g.start)), st: now < g.end + d.link ? "receiving" : "decoding" });
+  }
+  inMem.slice(0, 3).forEach((m, j) => {
+    const yy = nt + 86 + j * 56, bx = 1422, bw = 202;
+    rrect(ctx, bx, yy, bw, 40, 8); ctx.fillStyle = "#222a34"; ctx.fill();
+    rrect(ctx, bx, yy, Math.max(8, bw * m.fr), 40, 8); ctx.fillStyle = now >= m.r.dl ? "#5a2a0c" : "#17406a"; ctx.fill();
+    text(ctx, m.st === "decoding" ? "first decode step" : "KV arriving", bx + 12, yy + 27, f(600, 17), C.text);
+  });
+  if (!inMem.length) text(ctx, "waiting for KV", 1523, cy + 20, f(400, 18), C.faint, "center");
+  // first token out
+  box(1656, 1856, nt + 46, nb - 14, "First token");
+  const outs = [];
+  for (let j = ln.segs.length - 1; j >= 0 && outs.length < 8; j--) { const g = ln.segs[j]; if (g.how !== "cut" && g.end + s.post <= now) outs.push(g); }
+  outs.forEach((g, j) => { const col = j % 4, row = Math.floor(j / 4); const age = now - (g.end + s.post);
+    const pop = App.snap ? 1 : Math.min(1, 0.6 + age * 2);
+    tick(ctx, 1690 + col * 44, nt + 98 + row * 48, g.how === "met", 17 * pop); });
+  let on = 0, lateN = 0; for (const g of ln.segs) if (g.how !== "cut" && g.end + s.post <= now) g.how === "met" ? on++ : lateN++;
+  text(ctx, `${on} on time`, 1672, nb - 50, f(600, 18), C.text); text(ctx, `${lateN} late`, 1672, nb - 26, f(600, 18), C.text);
+  tick(ctx, 1820, nb - 56, true, 9); tick(ctx, 1820, nb - 32, false, 9);
+  // arrows between stages
+  ctx.strokeStyle = "#4a5666"; ctx.lineWidth = 2;
+  for (const [ax, bx] of [[290, 306], [1000, 1012], [1392, 1406], [1640, 1656]]) { ctx.beginPath(); ctx.moveTo(ax, cy); ctx.lineTo(bx, cy); ctx.stroke(); }
+}
+
+/* ---------- compact rows: all six lanes, in base | ours pairs ---------- */
+function drawRows(ctx, now, dtWall) {
+  const w = App.world;
+  const ly = R.top - 14;
+  text(ctx, "DEADLINES MET", S.metV, ly, f(700, 18), C.muted, "right");
+  text(ctx, "UTILITY DELIVERED", S.valV + 40, ly, f(700, 18), C.muted, "right");
+  text(ctx, "DEAD WORK", S.deadV, ly, f(700, 18), C.muted, "right");
+  w.lanes.forEach((ln, i) => {
+    const key = Model.LANES[i], lt = laneText(key), y0 = rowY(i), cy = y0 + 35;
+    rrect(ctx, 32, y0, 1856, R.h, 10); ctx.fillStyle = lt.ours ? C.oursBg : C.panel; ctx.fill();
+    if (lt.ours) { rrect(ctx, 32, y0, 7, R.h, 3); ctx.fillStyle = C.ours; ctx.fill(); }
+    if (i === App.lane) { rrect(ctx, 32, y0, 1856, R.h, 10); ctx.strokeStyle = "#c9d3de"; ctx.lineWidth = 2.5; ctx.stroke(); }
+    const bw = badge(ctx, lt.ours, 52, y0 + 30, true);
+    ctx.font = f(700, 22); let name = lt.name;
+    while (ctx.measureText(name).width > R.trackL - 90 - bw && name.length > 4) name = name.slice(0, -2) + "…";
+    text(ctx, name, 52 + bw + 10, y0 + 30, f(700, 22), C.text);
+    ctx.font = f(400, 18); let sub = lt.sub; while (ctx.measureText(sub).width > R.trackL - 70 && sub.length > 4) sub = sub.slice(0, -2) + "…";
+    text(ctx, sub, 52, y0 + 58, f(400, 18), C.muted);
+    // queue
+    ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.setLineDash([2, 9]); ctx.beginPath(); ctx.moveTo(R.trackL, cy); ctx.lineTo(R.trackR, cy); ctx.stroke(); ctx.setLineDash([]);
+    const lay = layoutQueue(Model.serviceOrder(ln.pol, ln.queue, now), R.trackL, R.trackR, cy, chipRs, 4);
+    drawQueue(ctx, lay, App.vis[i], now, dtWall, R.trackL, cy, ln);
+    // sender
+    const cur = ln.cur, dn = cur && now >= cur.r.dl, sx0 = R.sendX;
+    ctx.beginPath(); ctx.rect(sx0 - 25, cy - 25, 50, 50); ctx.fillStyle = dn ? "#2a1a12" : C.panel2; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = dn ? C.dead : "#3a4452"; ctx.stroke();
+    if (cur) { const fr = Math.min(1, (now - cur.start) / cur.r.size);
+      ctx.fillStyle = dn ? C.dead : C.sent; ctx.fillRect(sx0 - 22, cy + 18, 44 * fr, 4);
+      drawChip(ctx, cur.r, sx0, cy, now, 1, Math.min(14, chipRs(cur.r.size))); }
+    // stats: deadlines met and value delivered (both over all arrivals so far), dead work (over busy time)
+    const c = ln.c, arr = Math.max(1, c.arrived), busy = ln.busyNow();
+    const metF = c.met / arr, valF = c.value / arr, deadF = busy > 0 ? ln.deadNow() / busy : 0, by = y0 + 21;
+    const bar = (x, bwid, frac, col, hatchIt) => { rrect(ctx, x, by, bwid, 14, 5); ctx.fillStyle = "#222a34"; ctx.fill();
+      if (frac > 0) { rrect(ctx, x, by, Math.max(6, bwid * frac), 14, 5); ctx.fillStyle = col; ctx.fill();
+        if (hatchIt) { ctx.save(); rrect(ctx, x, by, Math.max(6, bwid * frac), 14, 5); ctx.clip(); hatch(ctx, x, by, bwid * frac, 14, C.deadDark, 7); ctx.restore(); } } };
+    text(ctx, `${(100 * metF).toFixed(0)}%`, S.metV, y0 + 40, f(700, 30), C.text, "right"); bar(S.metB, 110, metF, C.sent, false);
+    text(ctx, `${(100 * valF).toFixed(0)}%`, S.valV, y0 + 40, f(700, 30), C.text, "right"); bar(S.valB, 110, valF, C.sent, false);
+    text(ctx, `${(100 * deadF).toFixed(0)}%`, S.deadV, y0 + 40, f(700, 30), C.text, "right"); bar(S.deadB, 84, deadF, C.dead, true);
+    text(ctx, `${c.met} met · ${ln.missedNow()} missed · ${c.dropped} dropped`, S.metV - 76, y0 + 63, f(400, 17), C.muted);
+    if (ln.pol.abort && App.p.cut && busy > 0) text(ctx, `+${(100 * c.cutWaste / busy).toFixed(0)}% cut sends`, S.deadV - 60, y0 + 63, f(400, 17), C.faint);
+  });
+}
+
+/* ---------- final scoreboard ---------- */
+function drawBoard(ctx) {
+  const w = App.world, n = w.stream.list.length;
+  ctx.fillStyle = "rgba(6,8,11,0.84)"; ctx.fillRect(0, 100, 1920, 795);
+  const x0 = 200, x1 = 1720, y0 = 112, h = 772;
+  rrect(ctx, x0, y0, x1 - x0, h, 22); ctx.fillStyle = "#121820"; ctx.fill(); ctx.strokeStyle = "#33404e"; ctx.lineWidth = 2; ctx.stroke();
+  text(ctx, "Final scoreboard: utility delivered", x0 + 48, y0 + 58, f(700, 40), C.text);
+  text(ctx, `Mean utility over all ${n} requests: 1 if the first token is in time, else exp(−lateness / class budget). Same requests in every lane.`, x0 + 48, y0 + 94, f(400, 20), C.muted);
+  const rows = w.lanes.map((ln, k) => ({ k, key: Model.LANES[k], val: ln.c.value / Math.max(1, n), met: ln.c.met / Math.max(1, n), ln }))
+    .sort((a, b) => b.val - a.val || a.k - b.k);
+  const bx = x0 + 760, bw = 520;
+  rows.forEach((r, j) => {
+    const yy = y0 + 126 + j * 92, lt = laneText(r.key);
+    if (lt.ours) { rrect(ctx, x0 + 24, yy - 6, x1 - x0 - 48, 82, 12); ctx.fillStyle = C.oursBg; ctx.fill(); ctx.strokeStyle = "#2b5a85"; ctx.lineWidth = 2; ctx.stroke(); }
+    text(ctx, String(j + 1), x0 + 66, yy + 48, f(700, 36), lt.ours ? C.text : C.muted, "center");
+    const bw2 = badge(ctx, lt.ours, x0 + 108, yy + 28, true);
+    ctx.font = f(700, 22); let name = lt.name; while (ctx.measureText(name).width > bx - (x0 + 108 + bw2 + 10) - 20 && name.length > 4) name = name.slice(0, -2) + "…";
+    text(ctx, name, x0 + 108 + bw2 + 10, yy + 29, f(700, 22), C.text);
+    text(ctx, `deadlines met ${(100 * r.met).toFixed(0)}% · ${r.ln.c.missed} late · ${r.ln.c.dropped} dropped`, x0 + 108, yy + 61, f(400, 19), C.muted);
+    rrect(ctx, bx, yy + 14, bw, 36, 8); ctx.fillStyle = "#222a34"; ctx.fill();
+    rrect(ctx, bx, yy + 14, Math.max(8, bw * r.val), 36, 8); ctx.fillStyle = lt.ours ? C.ours : C.base; ctx.fill();
+    text(ctx, `${(100 * r.val).toFixed(0)}%`, x1 - 48, yy + 45, f(700, 36), C.text, "right");
+  });
+  // differences in value points: each of our two rules against the best baseline
+  const gy = y0 + 126 + 5 * 92 + 26, V = (k) => w.lanes[Model.LANES.indexOf(k)].c.value / Math.max(1, n);
+  const bestBase = ["fifo", "fifo_lbd", "edf"].reduce((a, k) => (V(k) > V(a) ? k : a), "fifo");
+  const fmt = (g) => { const p = (100 * g).toFixed(1); return `${g >= 0 ? "+" : "−"}${p.replace("-", "")} utility points`; };
+  text(ctx, "DIFFERENCE IN UTILITY DELIVERED", x0 + 48, gy, f(700, 18), C.muted);
+  [[`srpt-cap vs best baseline (${laneText(bestBase).short}):`, fmt(V("srpt_cap") - V(bestBase))],
+   [`Hot-first vs best baseline (${laneText(bestBase).short}):`, fmt(V("hot") - V(bestBase))]].forEach(([lab, val], j) => {
+    const gx = x0 + 48 + j * 720;
+    rrect(ctx, gx, gy + 14, 700, 54, 12); ctx.fillStyle = "#16202b"; ctx.fill(); ctx.strokeStyle = "#2b5a85"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.font = f(600, 20); const lw = ctx.measureText(lab).width; ctx.font = f(700, 20); const vw = ctx.measureText(val).width;
+    const x = gx + (700 - (lw + 10 + vw)) / 2;
+    text(ctx, lab, x, gy + 49, f(600, 20), C.muted); text(ctx, val, x + lw + 10, gy + 49, f(700, 20), C.text);
+  });
+  text(ctx, "P replay  ·  B hide  ·  ↑ ↓ pipeline view of any lane", x0 + 48, y0 + h - 20, f(400, 19), C.faint);
+  text(ctx, "Toy model of one KV sender", x1 - 48, y0 + h - 20, f(600, 19), C.text, "right");
+}
+
+function draw(wallNow, dtWall) {
+  App.lastTs = wallNow;
+  const cv = document.getElementById("cv"), ctx = cv.getContext("2d"), dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(App.scale * dpr, 0, 0, App.scale * dpr, 0, 0);
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, 1920, 1080);
+  const w = App.world, now = w.now;
+  harvestLogs(wallNow);
+  // header
+  text(ctx, "Dead work in disaggregated serving: one KV sender, five send orders, ours never drop", 48, 52, f(700, 33), C.text);
+  const d = w.stream.d;
+  text(ctx, `Fixed delays, the same in every lane: prefill ${d.prefill}, link ${d.link}, first decode step ${d.decode}. The serial sender is the bottleneck. Time unit = mean send time.`, 48, 88, f(400, 19), C.muted);
+  text(ctx, `t = ${now.toFixed(1)}`, 1872, 50, f(600, 36), C.text, "right");
+  const pn = Object.entries(PRESET_LOADS).find(([, v]) => Math.abs(v - App.p.load) < 1e-9);
+  const runTxt = App.p.runLen > 0 ? (w.finished ? "run finished" : `run to ${App.p.runLen}`) : "continuous";
+  text(ctx, `load ${App.p.load.toFixed(2)} (${pn ? ["", "light", "busy", "overload"][pn[0]] : "custom"}) · ${runTxt} · ${App.playing ? "playing" : "paused"} ${SPEEDS[App.speedIdx]}x`, 1872, 88, f(400, 19), C.muted, "right");
+  drawBand(ctx, now, dtWall);
+  // legend line between band and rows
+  const ly = B.top + B.h + 27; let lx = 48;
+  const fake = (cls, dl) => ({ size: 0.6, cls, tArr: 0, dl, t: 0 });
+  const leg = (r, label, nowL, opts) => { drawChip(ctx, r, lx + 12, ly - 7, nowL, 1, 12, opts); text(ctx, label, lx + 32, ly, f(400, 19), C.muted); ctx.font = f(400, 19); lx += 32 + ctx.measureText(label).width + 28; };
+  leg(fake(-1, 1), "green bar = slack left", 0.3);
+  leg(fake(-1, 0.5), "past its deadline (dead)", 1);
+  if (App.p.sizeScaled) {
+    ["small", "medium", "large"].forEach((nm, k) => { classMark(ctx, k, lx + 6, ly - 7, 4.2, C.text);
+      const t1 = `${nm} KV: budget ${App.p.budget * Model.CLASS_MULT[k]}`; text(ctx, t1, lx + 18, ly, f(400, 19), C.muted); ctx.font = f(400, 19); lx += 18 + ctx.measureText(t1).width + 20; });
+    lx += 8;
+  } else { const t1 = `one TTFT budget ${App.p.budget}`; text(ctx, t1, lx, ly, f(400, 19), C.muted); ctx.font = f(400, 19); lx += ctx.measureText(t1).width + 28; }
+  leg(fake(-1, 1), "dropped", 0, { dropped: true });
+  text(ctx, "Chip size = KV size. Late utility = exp(−lateness / budget).", lx + 10, ly, f(400, 18), C.faint);
+  drawRows(ctx, now, dtWall);
+  // ghosts: dropped and cut requests fall out of their row
+  const keep = [];
+  for (const g of App.ghosts) {
+    const a = (wallNow - g.w0) / 650; if (a >= 1 || a < 0) continue; keep.push(g);
+    const e = 1 - Math.pow(1 - a, 3);
+    drawChip(ctx, g.r, g.x, g.y + 20 * e, 0, 1 - a, chipRs(g.r.size), { dropped: true });
+  }
+  App.ghosts = keep;
+  if (w.finished && App.board) drawBoard(ctx);
+}
+
+/* ---------------- controls ---------------- */
+const $ = (id) => document.getElementById(id);
+function syncUI() {
+  $("bPlay").textContent = App.playing ? "Pause" : "Play";
+  $("sSpeed").value = App.speedIdx; $("vSpeed").textContent = `${SPEEDS[App.speedIdx]}x`;
+  $("sLoad").value = App.p.load; $("vLoad").textContent = App.p.load.toFixed(2);
+  $("sBudget").value = App.p.budget; $("vBudget").textContent = String(App.p.budget);
+  $("nSeed").value = App.p.seed; $("cCut").checked = App.p.cut; $("cTwo").checked = App.p.sizeScaled;
+  $("cCont").checked = !(App.p.runLen > 0); $("nRun").disabled = !(App.p.runLen > 0); $("bEnd").disabled = !(App.p.runLen > 0);
+  if (App.p.runLen > 0) $("nRun").value = App.p.runLen; else if (!$("nRun").value) $("nRun").value = DEF.runLen;
+  $("mAbort").classList.toggle("on", App.p.lbd === "abort"); $("mDemote").classList.toggle("on", App.p.lbd === "demote");
+  $("cCut").disabled = App.p.lbd !== "abort";
+  for (const k of [1, 2, 3]) $("pre" + k).classList.toggle("on", Math.abs(PRESET_LOADS[k] - App.p.load) < 1e-9);
+}
+// Settings change only here, and only from an explicit user action on that control (src names it).
+function setParam(k, v, src) {
+  if (App.p[k] === v) return;
+  logSetting(`${k}: ${JSON.stringify(App.p[k])} -> ${JSON.stringify(v)}`, src);
+  App.p = { ...App.p, [k]: v }; resetWorld(App.playing || App.world.finished);
+}
+// Keep settings, lane, speed and the run position for this tab, so a reload (for example by a
+// live-reload dev server) resumes where it was instead of falling back to the defaults.
+const STORE = "kv-demo-state-v2"; // v2: the default mode is demote; older saved state is ignored
+function persist() {
+  if (App.noStore) return;
+  try { sessionStorage.setItem(STORE, JSON.stringify({ p: App.p, speedIdx: App.speedIdx, lane: App.lane, now: App.world.now, playing: App.playing })); } catch (e) { /* storage unavailable: settings still work, a reload resets them */ }
+}
+function loadStored() { try { return JSON.parse(sessionStorage.getItem(STORE) || "null"); } catch (e) { return null; } }
+function logSetting(msg, src) {
+  const line = `${new Date().toISOString().slice(11, 23)}  ${msg}  [${src || "?"}]`;
+  (App.dbgLog ||= []).push(line);
+  if (App.debug) { const el = $("dbg"); el.textContent = App.dbgLog.slice(-14).join("\n"); }
+}
+function togglePlay() { if (App.world.finished) { resetWorld(true); return; } App.playing = !App.playing; App.lastWall = null; syncUI(); persist(); }
+function stepOnce() { if (App.world.finished) return; App.playing = false; const t = App.world.nextEventTime();
+  if (t < Infinity) App.world.advanceTo(t); else App.world.skipToEnd(); finishCheck(); syncUI(); }
+function setSpeed(i) { App.speedIdx = Math.max(0, Math.min(SPEEDS.length - 1, i)); syncUI(); persist(); }
+function setLane(i) { App.lane = (i + Model.LANES.length) % Model.LANES.length; App.bandVis = new Map(); persist(); }
+function restoreDefaults(src) { logSetting(`all settings -> defaults`, src);
+  App.p = { seed: DEF.seed, load: DEF.load, budget: DEF.budget, cut: DEF.cut, sizeScaled: DEF.sizeScaled, lbd: DEF.lbd, runLen: DEF.runLen };
+  App.speedIdx = DEF.speedIdx; App.lane = DEF.lane; resetWorld(true); }
+function skipEnd() { App.world.skipToEnd(); finishCheck(); syncUI(); }
+function finishCheck() { if (App.world.finished && !App.boardShown) { App.playing = false; App.board = true; App.boardShown = true; syncUI(); } }
+
+function bindUI() {
+  const blur = (e) => e.currentTarget.blur();
+  $("bPlay").onclick = (e) => { togglePlay(); blur(e); };
+  $("bStep").onclick = (e) => { stepOnce(); blur(e); };
+  $("bReset").onclick = (e) => { resetWorld(false); blur(e); };
+  $("bReplay").onclick = (e) => { resetWorld(true); blur(e); };
+  $("bEnd").onclick = (e) => { skipEnd(); blur(e); };
+  $("sSpeed").oninput = (e) => setSpeed(+e.target.value);
+  $("sLoad").oninput = (e) => setParam("load", +e.target.value, "load slider");
+  $("sBudget").oninput = (e) => setParam("budget", +e.target.value, "budget slider");
+  for (const el of ["sSpeed", "sLoad", "sBudget", "cCut", "cTwo", "cCont"]) $(el).addEventListener("change", (e) => e.target.blur());
+  for (const k of [1, 2, 3]) $("pre" + k).onclick = (e) => { setParam("load", PRESET_LOADS[k], `preset button ${k}`); blur(e); };
+  $("nSeed").onchange = (e) => { setParam("seed", Math.max(1, Math.floor(+e.target.value || 1)), "seed box"); e.target.blur(); };
+  $("nRun").onchange = (e) => { setParam("runLen", Math.max(10, Math.floor(+e.target.value || DEF.runLen)), "run length box"); e.target.blur(); };
+  $("cCont").onchange = (e) => { setParam("runLen", e.target.checked ? 0 : Math.max(10, Math.floor(+$("nRun").value || DEF.runLen)), "continuous checkbox"); e.target.blur(); };
+  $("bSeedDn").onclick = (e) => { setParam("seed", Math.max(1, App.p.seed - 1), "seed - button"); blur(e); };
+  $("bSeedUp").onclick = (e) => { setParam("seed", App.p.seed + 1, "seed + button"); blur(e); };
+  $("mAbort").onclick = (e) => { setParam("lbd", "abort", "Abort button"); blur(e); };
+  $("mDemote").onclick = (e) => { setParam("lbd", "demote", "Demote button"); blur(e); };
+  $("cCut").onchange = (e) => { setParam("cut", e.target.checked, "cut checkbox"); e.target.blur(); };
+  $("cTwo").onchange = (e) => { setParam("sizeScaled", e.target.checked, "size checkbox"); e.target.blur(); };
+  $("bDefaults").onclick = (e) => { restoreDefaults("Defaults button"); blur(e); };
+  for (const el of document.querySelectorAll("#controls button, #controls input[type=checkbox], #controls label.tog"))
+    el.addEventListener("mousedown", (e) => e.preventDefault()); // keep focus off: the click still fires
+  // Space, Enter and our shortcut keys must never activate a focused button or checkbox (Chromium
+  // activates a button on Space keyup): swallow their keyup too.
+  document.addEventListener("keyup", (e) => {
+    const tg = e.target, ctl = tg && (tg.tagName === "BUTTON" || (tg.tagName === "INPUT" && (tg.type === "checkbox" || tg.type === "range")));
+    if (ctl && (e.key === " " || e.key === "Enter")) e.preventDefault();
+  }, true);
+  window.addEventListener("pagehide", persist);
+  document.addEventListener("visibilitychange", persist);
+  $("cv").addEventListener("click", (e) => { // pick a lane by clicking its row
+    const rect = $("cv").getBoundingClientRect(), y = (e.clientY - rect.top) / App.scale;
+    for (let i = 0; i < Model.LANES.length; i++) if (y >= rowY(i) && y < rowY(i) + R.h) { setLane(i); if (App.board) App.board = false; }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.target && (e.target.id === "nSeed" || e.target.id === "nRun") && e.key !== "Escape") return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tg = e.target;
+    if (e.key === "Enter" && tg && (tg.tagName === "BUTTON" || tg.tagName === "INPUT")) { e.preventDefault(); tg.blur(); return; }
+    let used = true;
+    switch (e.key) {
+      case " ": if (!e.repeat) togglePlay(); break;
+      case "r": case "R": resetWorld(false); break;
+      case "p": case "P": resetWorld(true); break;
+      case "s": case "S": stepOnce(); break;
+      case "e": case "E": case "End": skipEnd(); break;
+      case "b": case "B": if (App.world.finished) App.board = !App.board; break;
+      case "ArrowRight": setSpeed(App.speedIdx + 1); break;
+      case "ArrowLeft": setSpeed(App.speedIdx - 1); break;
+      case "ArrowUp": setLane(App.lane - 1); break;
+      case "ArrowDown": setLane(App.lane + 1); break;
+      case "1": case "2": case "3": setParam("load", PRESET_LOADS[e.key], `key ${e.key}`); break;
+      case "Escape": App.board = false; if (document.activeElement) document.activeElement.blur(); break;
+      default: used = false;
+    }
+    if (used) { e.preventDefault(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); }
+  }, true);
+}
+
+function fit() {
+  const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  App.scale = s;
+  $("stage").style.transform = `translate(${(window.innerWidth - 1920 * s) / 2}px, ${(window.innerHeight - 1080 * s) / 2}px) scale(${s})`;
+  const cv = $("cv"), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(1920 * s * dpr); cv.height = Math.round(1080 * s * dpr);
+  if (App.world) draw(App.lastTs, 1 / 60); // a resize clears the canvas; repaint at once
+}
+
+function tickFrame(ts) {
+  const dt = App.lastWall === null ? 0 : Math.min(0.1, (ts - App.lastWall) / 1000);
+  App.lastWall = ts;
+  if (App.playing && dt > 0 && !App.world.finished) { App.world.advanceTo(App.world.now + dt * SPEEDS[App.speedIdx]); finishCheck();
+    if (ts - (App.lastSave || 0) > 1000) { App.lastSave = ts; persist(); } }
+  draw(ts, dt || 1 / 60);
+}
+function frame(ts) { requestAnimationFrame(frame); tickFrame(ts); }
+
+function main() {
+  const q = new URLSearchParams(location.search);
+  if (q.get("test") === "1") { document.body.classList.add("test"); runTests(); return; }
+  const num = (k, dflt) => (q.has(k) && isFinite(+q.get(k)) ? +q.get(k) : dflt);
+  App.p = { seed: Math.max(1, Math.floor(num("seed", DEF.seed))), load: num("load", DEF.load), budget: num("budget", DEF.budget),
+    cut: q.has("cut") ? q.get("cut") !== "0" : DEF.cut, sizeScaled: q.has("sized") ? q.get("sized") !== "0" : DEF.sizeScaled,
+    lbd: q.get("mode") === "demote" ? "demote" : DEF.lbd,
+    runLen: q.get("run") === "0" ? 0 : Math.max(10, num("run", DEF.runLen)) };
+  App.speedIdx = Math.max(0, SPEEDS.indexOf(num("speed", SPEEDS[DEF.speedIdx])));
+  App.lane = Math.max(0, Math.min(Model.LANES.length - 1, Math.floor(num("lane", DEF.lane))));
+  App.debug = q.get("debug") === "1";
+  if (App.debug) { const d = document.createElement("pre"); d.id = "dbg";
+    d.style.cssText = "position:fixed;right:8px;top:8px;max-width:760px;margin:0;padding:8px 10px;background:rgba(0,0,0,.85);color:#9fe3c8;font:13px/1.35 Consolas,monospace;z-index:8;pointer-events:none;white-space:pre-wrap";
+    document.body.appendChild(d); }
+  const urlSet = [...q.keys()].some((k) => k !== "debug"), saved = urlSet ? null : loadStored();
+  App.noStore = q.has("t"); // snapshots never read or write the tab's stored state
+  bindUI(); fit(); window.addEventListener("resize", fit);
+  if (saved && saved.p && typeof saved.p.lbd === "string") {
+    App.p = { ...App.p, ...saved.p }; App.speedIdx = saved.speedIdx ?? App.speedIdx; App.lane = saved.lane ?? App.lane;
+    resetWorld(false); App.world.advanceTo(Math.max(0, +saved.now || 0)); // deterministic: same state as before the reload
+    App.playing = !!saved.playing && !App.world.finished; App.boardShown = App.world.finished; App.board = App.world.finished; syncUI(); persist();
+    logSetting(`page load: restored this tab's settings and run position t=${App.world.now.toFixed(1)}`, "sessionStorage");
+  } else {
+    resetWorld(true);
+    logSetting(`page load: settings from ${urlSet ? "URL" : "defaults"}`, "load");
+  }
+  if (q.has("t")) { // deterministic snapshot: advance, draw one frame, pause
+    App.snap = true; const T = num("t", 0);
+    if (T >= 1e6) App.world.skipToEnd(); else App.world.advanceTo(T);
+    App.playing = false; finishCheck(); syncUI(); draw(0, 1 / 60); App.snap = false;
+    if (q.has("drive")) { // check aid: N live frames with synthetic 60 Hz timestamps, then stop
+      App.playing = !App.world.finished; App.lastWall = null; const n = Math.floor(num("drive", 60));
+      for (let k = 0; k <= n; k++) tickFrame(1000 + k * 1000 / 60);
+      App.playing = false; syncUI(); draw(App.lastTs, 1 / 60); return;
+    }
+  }
+  requestAnimationFrame(frame);
+}
+main();
+</script>
+</body>
+</html>
