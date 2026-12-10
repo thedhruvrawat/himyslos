@@ -1,0 +1,94 @@
+% Shared figure style for every TikZ diagram and pgfplots plot.
+% Palette: Okabe-Ito (colorblind-safe). One meaning per color, used the same way in every figure:
+%   grey = shipped stack behavior; sky = priority configurations; orange = EDF variants that are not the rule;
+%   blue = our rule;
+%   vermillion = where deadlines are lost; green = KV data path; pink = pending items.
+\definecolor{cship}{HTML}{4D4D4D}  % shipped stack (stock FIFO, best shipped preset)
+\definecolor{cship2}{HTML}{A6A6A6} % light grey, context
+\definecolor{cprio}{HTML}{56B4E9}  % static priority configurations
+\definecolor{cedf}{HTML}{E69F00}   % EDF variants (stop at misfit, no drop)
+\definecolor{cours}{HTML}{0072B2}  % the deadline rule / the system
+\definecolor{cfail}{HTML}{D55E00}  % lost deadlines, misfits, head-of-line blocking
+\definecolor{ckv}{HTML}{009E73}    % KV data path
+\definecolor{cgrey}{HTML}{6E6E6E}  % axes, notes
+\definecolor{cpend}{HTML}{CC79A7}  % pending items
+\definecolor{cyel}{HTML}{F0E442}   % sparing highlight
+
+\tikzset{
+  every picture/.append style={font=\figlab},
+  box/.style={draw, rounded corners=2pt, minimum height=6mm, minimum width=11mm, align=center, fill=white,
+              font=\footnotesize},
+  router/.style={box, fill=cship2!25},
+  pre/.style={box, fill=cprio!18},
+  dec/.style={box, fill=cedf!14},
+  flow/.style={-{Stealth[length=1.8mm]}, semithick},
+  kv/.style={-{Stealth[length=1.8mm]}, very thick, ckv},
+  act/.style={circle, draw=cours, fill=cours, text=white, inner sep=0.9pt, font=\figtick\bfseries},
+  tag/.style={draw=cours, fill=cours!10, text=cours!70!black, rounded corners=1.5pt, inner sep=1.2pt,
+              font=\figtick},
+  req/.style={draw=black!60, fill=white, minimum height=4.2mm, inner sep=0pt, font=\figtick},
+  reqs/.style={req, fill=cprio!30},
+  reql/.style={req, fill=cship2!45},
+  reqx/.style={req, draw=cfail, thick, fill=cfail!15},
+  note/.style={font=\figtick, align=left, text=black!80},
+  pendstamp/.style={draw=cpend, text=cpend, rounded corners=1pt, inner sep=1.5pt, font=\figtick\bfseries},
+}
+
+% House type sizes (D-free; draft 2.5): ticks 7 pt, labels and legends 8 pt, body font.
+\newcommand{\figtick}{\fontsize{7}{8.2}\selectfont}
+\newcommand{\figlab}{\fontsize{8}{9.4}\selectfont}
+
+\pgfplotsset{
+  compat=1.18,
+  paperplot/.style={
+    width=\columnwidth, height=0.62\columnwidth, scale only axis=false,
+    tick label style={font=\figtick, text=black!80}, label style={font=\figlab, text=black},
+    title style={font=\figlab\bfseries, text=black},
+    legend style={font=\figlab, draw=none, fill=none, text=black, at={(0.5,1.03)}, anchor=south,
+      legend columns=-1, /tikz/every even column/.append style={column sep=7pt}},
+    legend cell align=left,
+    axis lines*=left, axis line style={black!45, line width=0.5pt}, tick style={black!45, line width=0.5pt},
+    tick align=outside, major tick length=2.5pt, grid=none,
+    ymajorgrids, major grid style={black!10, line width=0.3pt, solid},
+    every axis plot/.append style={line join=round, line width=1.1pt, mark size=2.3pt},
+    every axis plot post/.append style={mark options={draw=white, line width=0.6pt, solid}},
+    clip mode=individual,
+  },
+  ours/.style={line width=1.6pt},
+  % One fixed look per entity (color, marker, dash), used in every figure.
+  sFair/.style={cship, mark=square*, densely dashed, mark options={fill=cship}},
+  sShip/.style={cship, mark=square*, densely dashed, mark options={fill=cship}},
+  sEDF/.style={cedf, mark=triangle*, dashed, mark options={fill=cedf}},
+  sEDFcap/.style={cedf, mark=triangle*, mark options={fill=cedf}},
+  sFIFO/.style={cship2!85!black, mark=square*, solid, mark options={fill=cship2!85!black}},
+  sSRPT/.style={cship, mark=triangle*, dotted, mark options={solid, rotate=180, fill=cship}, mark size=2.4pt},
+  sMLU/.style={cprio, mark=diamond*, dashdotted, mark options={fill=cprio}, mark size=2.8pt},
+  sPrio/.style={cprio, mark=diamond*, dashdotted, mark options={fill=cprio}, mark size=2.8pt},
+  sPrioTO/.style={cedf, mark=triangle*, dashed, mark options={fill=cedf}},
+  sBacklog/.style={ckv, mark=pentagon*, densely dotted, mark options={fill=ckv}, mark size=2.6pt},
+  sOurs/.style={cours, mark=*, ours, mark options={fill=cours}, mark size=2.5pt},
+  % Nuska's Algorithm 1 applied to P2D (draft 2.8): a small black dot, drawn over our rule where they tie.
+  sAlgone/.style={black!85, mark=*, densely dashdotdotted, line width=0.8pt, mark options={fill=black!85}, mark size=1.5pt},
+  % Our rule with no abort (demote to scavenger), a drop-model variant (draft 2.8).
+  sDemote/.style={cours!55, mark=square*, dotted, mark options={fill=cours!55}, mark size=2.1pt},
+  % Error-bar kinds, one look each (captions name them):
+  %   ciwhisk: 95% bootstrap interval over replicates;
+  %   rangewhisk: min to max over replicates.
+  ciwhisk/.style={error bars/.cd, y dir=both, y explicit, error mark options={rotate=90, mark size=1.6pt,
+      line width=0.6pt}, error bar style={line width=0.6pt, black, solid}, /pgfplots/.cd},
+  rangewhisk/.style={error bars/.cd, y dir=both, y explicit, error bar style={line width=0.6pt, black!60, solid},
+      error mark options={rotate=90, mark size=2pt, line width=0.6pt, black!60}, /pgfplots/.cd},
+  explorestamp/.style={after end axis/.code={\node[anchor=north east, pendstamp] at (rel axis cs:0.99,0.99)
+      {exploratory};}},
+  % Placeholder for a result not yet available: axes and legend only, no curve, and a stamp.
+  pendingaxis/.style={after end axis/.code={\node[pendstamp, fill=white, font=\figlab\bfseries,
+      align=center] at (rel axis cs:0.5,0.55) {PENDING: #1\\[-1pt]{\figtick\normalfont no data drawn}};}},
+}
+% Takeaway callout: thin arrow and a short label in black.
+\tikzset{endlab/.style={font=\figtick, text=black, anchor=west, inner sep=1.5pt},
+  callout/.style={font=\figtick, text=black, align=left, inner sep=1.5pt},
+  callarrow/.style={-{Stealth[length=1.6mm]}, black!70, line width=0.5pt}}
+\pgfkeys{/pgf/number format/.cd, 1000 sep={\mbox{,}}}
+% Subscript and superscript at 7 pt in figures (math scripts at 7 pt base would be 5 pt).
+\newcommand{\fsub}[2]{\ensuremath{#1}\kern0.3pt\raisebox{-0.45ex}{\fontsize{7}{7}\selectfont\ensuremath{#2}}}
+\newcommand{\fsup}[2]{\ensuremath{#1}\kern0.3pt\raisebox{0.7ex}{\fontsize{7}{7}\selectfont\ensuremath{#2}}}

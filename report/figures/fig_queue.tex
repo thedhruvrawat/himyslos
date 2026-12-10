@@ -1,0 +1,26 @@
+% The serial KV send worker with dead work (an illustration, not to scale; no data).
+\begin{tikzpicture}[x=0.72cm, y=0.5cm]
+  \tikzset{
+    dead/.style={draw=cfail, fill=cfail!18, minimum height=4.2mm, inner sep=0pt, font=\figtick},
+    live/.style={draw=cours, fill=cours!22, minimum height=4.2mm, inner sep=0pt, font=\figtick},
+  }
+  % axis labels
+  \node[note, anchor=east] at (-0.15, 0) {Stock FIFO};
+  \node[note, anchor=east] at (-0.15, -1.6) {Live first};
+  % FIFO row: two dead requests, then the live one
+  \node[dead, minimum width=1.56cm, anchor=west] at (0, 0) {$D_1$ (late)};
+  \node[dead, minimum width=1.17cm, anchor=west] at (2, 0) {$D_2$ (late)};
+  \node[live, minimum width=0.78cm, anchor=west] at (3.5, 0) {$L$};
+  % Demote row: live first, dead after
+  \node[live, minimum width=0.78cm, anchor=west] at (0, -1.6) {$L$};
+  \node[dead, minimum width=1.56cm, anchor=west] at (1, -1.6) {$D_1$};
+  \node[dead, minimum width=1.17cm, anchor=west] at (3, -1.6) {$D_2$};
+  % L's deadline
+  \draw[cfail, densely dashed, line width=0.6pt] (2.6, 0.75) -- (2.6, -2.25);
+  \node[note, text=cfail, anchor=south] at (2.6, 0.75) {deadline of $L$};
+  % outcomes
+  \node[note, anchor=west] at (4.6, 0) {$L$ misses: \textcolor{cfail}{3 misses}};
+  \node[note, anchor=west] at (4.6, -1.6) {$L$ meets: \textcolor{cours}{2 misses}};
+  % time arrow
+  \draw[-{Stealth[length=1.6mm]}, cgrey, line width=0.5pt] (0, -2.6) -- (4.5, -2.6) node[note, anchor=west] {time (one send worker)};
+\end{tikzpicture}

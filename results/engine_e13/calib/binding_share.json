@@ -1,0 +1,7 @@
+{
+ "label": "hardware",
+ "trimmed_from_sha256": "3327e79c8bd7fb22debc7e4a77b77a7e3c77a7f338b0cc7c66d6a472e10b98b7",
+ "compress": 0.0772,
+ "picks": 2262,
+ "nready_share_ge2": 0.6339522546419099
+}

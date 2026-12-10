@@ -1,0 +1,1 @@
+s0_stock {"pair": "pair_30720_1024_0.2", "ttft_Y": 4.468, "ttft_Y_solo": 0.1417, "handoff_wait_Y": 1.247, "fwd_span_Y": 1.881, "send_s_X": 3.992, "send_s_X_solo": 3.9427, "ttft_X": 4.612, "ttft_X_solo": 4.5684, "runs_X": 4}

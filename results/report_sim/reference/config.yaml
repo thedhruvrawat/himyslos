@@ -1,0 +1,47 @@
+# Simulator runs behind the report's simulator results (Figures 11 and 12, Section 6.3). Simulation, not hardware.
+# Runner: analysis/exploratory/hotfirst_screen.py. It writes results/report_sim/<UTC time>/{cells.csv,config.yaml,run.json}.
+# The twin of the A100 testbed: one prefill instance with the testbed's fitted prefill time, one send link, 4 layer-wise
+# units per request, decode step 10 ms, on 10 windows of the Mooncake conversation trace at 10x compression.
+# This file merges the two original run configs: the same twin, windows, load rule and metrics; arms kept are the
+# seven the report shows, at the exact send rate (belief factor f = 1).
+experiment: report_sim
+label: "simulation (flow-level twin of the A100 testbed): send-queue orders under the decaying time-utility"
+
+slices_dir: results/engine_e5/v3/slices/v3
+windows: [w0, w1, w2, w3, w4, w5, w6, w7, w8, w9]
+compress: 0.1
+warmup_trace_s: 6.0
+kv_bytes_per_token: 57344
+prefill:
+  fixed: -0.0023287359813155754
+  per_token: 6.327045433605791e-05
+  per_token2: 1.4016762466960604e-09
+prefill_instances: 1
+decode_step_s: 0.010
+units: 4
+mode: layerwise
+sample_s: null
+
+# Load rule: the link rate is set by bisection so that FIFO's pooled on-time share over the scored requests of w0 to
+# w9 equals each target. 0.586 is near FIFO's share on the A100; 0.75 is a lighter load.
+fifo_targets: [0.586, 0.75]
+bisect_GBps: [0.02, 0.6]
+bisect_iters: 14
+
+# Utility: tau = k x class budget. k = 1 is the report's model; k = 0 is the on-time share.
+ks: [0, 0.25, 0.5, 1, 2, 4]
+
+# Rate belief of the arms that read a rate: f x the true link rate; f = 1 is exact.
+belief_f: [1.0]
+
+# kind: plain kvsim ordering; demote (predicted misses to a low-priority queue for good, that queue in arrival order);
+# hot (the hot-first index; w: queue is hot-first, w: srpt is srpt-cap; cap_k: 2 caps at d + 2 tau, null is no cap).
+arms:
+  fifo:        {kind: plain, ordering: fifo}
+  edf:         {kind: plain, ordering: edf}
+  srpt:        {kind: plain, ordering: srpt}
+  demote_arr:  {kind: demote, bg: arrival}
+  srpt_cap:    {kind: hot, w: srpt, cap_k: 2}
+  hf:          {kind: hot, w: queue, cap_k: 2}
+  hf_nocap:    {kind: hot, w: queue, cap_k: null}
+ceiling: false

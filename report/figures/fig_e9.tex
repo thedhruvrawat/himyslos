@@ -1,0 +1,26 @@
+% Order in the engine (hardware; EDF and SRPT from an earlier unpaired 10-window run). Data: figdata/e9_bar_*.dat and e9_dots.dat from analysis/report/fig_e9.py.
+\newcommand{\ebar}[2]{% scheme id, color
+  \addplot[xbar, bar width=7pt, draw=#2, fill=#2!50, forget plot,
+    error bars/.cd, x dir=both, x explicit, error bar style={black, line width=0.6pt},
+    error mark options={rotate=90, mark size=2.2pt, black, line width=0.6pt}]
+    table[x=gain, y=y, x error minus expr=\thisrow{gain}-\thisrow{lo_gain},
+          x error plus expr=\thisrow{hi_gain}-\thisrow{gain}] {figdata/e9_bar_#1.dat};}
+\begin{tikzpicture}
+\begin{axis}[paperplot, height=0.40\columnwidth, width=0.56\columnwidth,
+    xmin=-2, xmax=20, ymin=-0.6, ymax=2.6, ytick={0,1,2}, ymajorgrids=false, xmajorgrids,
+    yticklabels={EDF order$^{\dagger}$, SRPT order$^{\dagger}$, \textbf{Demote, never drop}},
+    y tick label style={font=\figlab, align=right},
+    xlabel={Deadlines met vs.\ stock FIFO (\% more)}, xtick={0,5,10,15,20},
+    clip=false]
+  \ebar{edf}{cedf}
+  \ebar{srpt}{cship}
+  \ebar{demote}{cours}
+  \addplot[only marks, mark=*, mark size=1.1pt, black!60, mark options={draw=white, line width=0.2pt}, forget plot]
+    table[x expr=100*(\thisrow{ratio}-1), y expr=\thisrow{y}+0.32, restrict y to domain=-1:2.5] {figdata/e9_dots.dat};
+  \draw[black!60, line width=0.5pt] (axis cs:0,-0.6) -- (axis cs:0,2.6);
+  \node[note, anchor=south west] at (axis cs:21,2.45) {\textbf{dropped}};
+  \node[note, anchor=west] at (axis cs:21,0) {0\%};
+  \node[note, anchor=west] at (axis cs:21,1) {0\%};
+  \node[note, anchor=west, text=cours] at (axis cs:21,2) {\textbf{0\%}};
+\end{axis}
+\end{tikzpicture}
