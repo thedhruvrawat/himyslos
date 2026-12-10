@@ -1,0 +1,30 @@
+--- conn.py.orig	2026-11-26 13:07:22.156787155 +0000
++++ conn.py	2026-11-26 13:07:22.174787452 +0000
+@@ -3400,6 +3400,7 @@
+                 # the worker, not the scheduler, before reading source KV.
+                 # A room that already failed skips the wait; the status check
+                 # below then drops the chunk, including on an abort during it.
++                _hm_w0 = time.time()  # HIMYSLOS diag (E0): event wait before the send
+                 if kv_chunk.wait_event is not None:
+                     if (
+                         kv_chunk.room in self.request_status
+@@ -3576,6 +3577,7 @@
+                             or self.attn_tp_size
+                             == target_rank_registration_info.dst_attn_tp_size
+                         ):
++                            _hm_t0 = time.time()  # HIMYSLOS diag (E0)
+                             ret = self.send_kvcache(
+                                 req.mooncake_session_id,
+                                 kv_chunk.prefill_kv_indices,
+@@ -3588,6 +3590,11 @@
+                                 dst_attn_tp_size=target_rank_registration_info.dst_attn_tp_size,
+                                 dst_num_draft_entries=target_rank_registration_info.num_draft_entries,
+                             )
++                            if os.environ.get("HIMYSLOS_XFER_LOG"):
++                                _a, _b = np.asarray(kv_chunk.prefill_kv_indices), np.asarray(chunked_dst_kv_indice)
++                                _m = min(len(_a), len(_b))
++                                _runs = int(np.count_nonzero((np.diff(_a[:_m]) != 1) | (np.diff(_b[:_m]) != 1))) + 1 if _m else 0
++                                logger.warning("HIMYSLOS_XFER room=%s n=%d runs=%d last=%s w0=%.4f t0=%.4f t1=%.4f ret=%s thr=%s", kv_chunk.room, _m, _runs, kv_chunk.is_last_chunk, _hm_w0, _hm_t0, time.time(), ret, threading.current_thread().name)
+                         elif self.kv_args.main_kv_page_row:
+                             ret = self.send_kvcache_page_row_slice(
+                                 mooncake_session_id=req.mooncake_session_id,
