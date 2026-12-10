@@ -1,4 +1,4 @@
-# Hot-First: Grading Late Work in the KV Send Queue of Disaggregated LLM Serving
+# How I Met Your SLOs: Soft-Deadline Scheduling for KV Transfers in Disaggregated LLM Serving
 
 Code, data and report for our CSE 589 (University of Michigan, Fall 2026) course project. The report is
 `report/final/main.pdf`.
