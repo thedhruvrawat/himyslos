@@ -1,0 +1,25 @@
+% Hardware (SGLang, A30): per-segment p99 lateness, failed requests counted as worst case. Data: tail.dat from
+% make_tail_data.py (results/engine_e13/score/e13.json runs.*.p99_with_failures). Ceiling 400 = a failed request.
+\pgfplotstableread{final/build/figsrc/tail.dat}\tail
+\begin{tikzpicture}
+\begin{loglogaxis}[paperplot, height=0.66\columnwidth, width=0.95\columnwidth,
+    xmin=4, xmax=520, ymin=4, ymax=520, xmajorgrids, ymajorgrids,
+    xtick={5,10,20,50,100,200,400}, ytick={5,10,20,50,100,200,400},
+    xticklabels={5,10,20,50,100,200,fail}, yticklabels={5,10,20,50,100,200,fail},
+    log ticks with fixed point,
+    xlabel={Least-late-first tier: p99 lateness (s)}, ylabel={srpt-cap: p99 lateness (s)},
+    legend style={at={(0.98,0.03)}, anchor=south east, legend columns=1, font=\figtick, fill=white, draw=black!15}, clip=false]
+  \draw[black!45, densely dashed, line width=0.5pt] (axis cs:4,4) -- (axis cs:520,520);
+  \addplot[only marks, mark=*, cours, mark size=1.7pt]
+    table[x=ll, y=srpt, restrict expr to domain={\thisrow{kind}}{0:0}] {\tail};
+  \addlegendentry{both finite (30)}
+  \addplot[only marks, mark=triangle*, cfail, mark size=2.4pt]
+    table[x=ll, y=srpt, restrict expr to domain={\thisrow{kind}}{1:1}] {\tail};
+  \addlegendentry{srpt-cap p99 is a failure (5)}
+  \addplot[only marks, mark=square*, cship, mark size=2pt]
+    table[x=ll, y=srpt, restrict expr to domain={\thisrow{kind}}{2:2}] {\tail};
+  \addlegendentry{least-late p99 is a failure (1)}
+  \node[note, anchor=north west, text=cours] at (axis cs:5,350) {\textbf{31 of 36} below the diagonal};
+  \node[note, anchor=north west] at (axis cs:5,230) {median ratio 0.62 (30 finite pairs)};
+\end{loglogaxis}
+\end{tikzpicture}

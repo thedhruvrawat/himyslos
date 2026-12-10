@@ -1,0 +1,18 @@
+% Dead work ahead (hardware, after the runs). Copy of report/figures/fig_mech.tex with the FIFO-met 'covers' bar shown as n/a. Data: figdata/mech.dat from analysis/report/fig_mech.py.
+\pgfplotstableread{figdata/mech.dat}\mech
+\begin{tikzpicture}
+\begin{axis}[paperplot, height=0.40\columnwidth, ybar, bar width=10pt,
+    ymin=0, ymax=105, ylabel={Share of group (\%)}, ytick={0,25,50,75,100},
+    xtick={0,1,2}, xmin=-0.6, xmax=2.6,
+    xticklabels={{FIFO met\\(1,609)}, {missed under both\\(1,008)}, {rescued by demotion\\(143)}},
+    x tick label style={font=\figtick, align=center},
+    legend style={at={(0.5,1.03)}, anchor=south, legend columns=1, font=\figtick},
+    nodes near coords, nodes near coords style={font=\figtick, /pgf/number format/.cd, fixed, precision=0},
+    enlarge x limits=false]
+  \addplot[draw=cship2!85!black, fill=cship2!55] table[x=x, y=stuck] {\mech};
+  \addlegendentry{a request already past its deadline was queued ahead}
+  \addplot[draw=cfail, fill=cfail!45] table[x=x, y=sufficient, restrict x to domain=0.5:3] {\mech};
+  \addlegendentry{worker time on such dead requests covers its lateness}
+  \node[note, anchor=south] at (axis cs:0.17,1) {n/a};
+\end{axis}
+\end{tikzpicture}

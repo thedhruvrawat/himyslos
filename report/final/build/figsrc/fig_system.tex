@@ -1,0 +1,17 @@
+% What we built (diagram, no data).
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \node[box, minimum width=10mm, fill=cship2!20] (cl) at (-0.25,0) {client};
+  \node[box, minimum width=12mm, fill=cship2!20] (pf) at (1.9,0) {SGLang\\prefill};
+  \node[box, minimum width=21mm, minimum height=9mm, fill=cours!10, draw=cours, very thick] (sq) at (4.3,0)
+    {send queue\\+ \textbf{order module}};
+  \node[box, minimum width=11mm, fill=cship2!20] (dc) at (6.65,0) {SGLang\\decode};
+  \draw[flow] (cl.east) -- node[note, above, yshift=1pt] {deadline} (pf.west);
+  \draw[flow] (pf.east) -- (sq.west);
+  \draw[kv] (sq.east) -- (dc.west);
+  \node[box, minimum width=18mm, fill=white, draw=cgrey] (log) at (4.3,-1.25) {pick log};
+  \draw[flow, cgrey] (sq.south) -- (log.north);
+  \node[box, minimum width=18mm, fill=ckv!10, draw=ckv] (aud) at (1.9,-1.25) {independent\\order auditor};
+  \draw[flow, cgrey] (log.west) -- (aud.east);
+  \node[box, minimum width=11mm, fill=white, draw=cgrey] (set) at (6.65,-1.25) {server\\setting};
+  \draw[flow, cgrey] (set.north) |- ($(sq.south east)+(0,0.15)$);
+\end{tikzpicture}

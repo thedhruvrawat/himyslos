@@ -1,0 +1,20 @@
+% Simulator: the cap trade-off, worst lateness against mean utility (HOT_FIRST_DESIGN.md:204-213).
+\begin{tikzpicture}
+\begin{axis}[paperplot, height=0.55\columnwidth, width=\columnwidth,
+    xmin=0.75, xmax=0.95, ymin=0, ymax=155, xmajorgrids,
+    xlabel={Mean utility per request ($\tau_i = B_i$)}, ylabel={Worst lateness (s)},
+    xticklabel style={/pgf/number format/.cd, fixed, precision=2}, clip=false]
+  \draw[-{Stealth[length=1.8mm]}, cours, semithick] (axis cs:0.930,133) -- (axis cs:0.9150,37);
+  \draw[-{Stealth[length=1.8mm]}, cours, semithick] (axis cs:0.920,75) -- (axis cs:0.9125,31);
+  \addplot[only marks, mark=square*, cship, mark size=2.1pt] coordinates {(0.764,24.6) (0.860,23.1) (0.883,50.5)};
+  \addplot[only marks, mark=diamond*, cship2, mark size=2.8pt] coordinates {(0.920,82.1) (0.930,140.7)};
+  \addplot[only marks, mark=*, cours, mark size=2.5pt] coordinates {(0.912,25.4) (0.914,31.5)};
+  \node[note, anchor=east] at (axis cs:0.926,140.7) {hot-first, no cap};
+  \node[note, anchor=east] at (axis cs:0.916,82.1) {SRPT, no cap};
+  \node[note, anchor=north, text=cours] at (axis cs:0.905,20) {\textbf{srpt-cap, hot-first}};
+  \node[note, anchor=south] at (axis cs:0.764,27) {FIFO};
+  \node[note, anchor=north] at (axis cs:0.860,20.5) {EDF};
+  \node[note, anchor=south] at (axis cs:0.883,53) {demotion};
+  \node[note, anchor=west, text=cours, align=left] at (axis cs:0.76,115) {the cap: 4.5$\times$ shorter worst\\lateness for 1.9\% of utility};
+\end{axis}
+\end{tikzpicture}

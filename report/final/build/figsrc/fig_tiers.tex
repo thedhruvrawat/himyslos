@@ -1,0 +1,16 @@
+% The send order: cap tier first, then srpt-cap or hot-first (diagram, no data).
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \node[box, minimum width=15mm, fill=cship2!20] (q) at (0,0) {ready\\requests};
+  \node[box, minimum width=25mm, fill=cfail!14, draw=cfail, anchor=west] (cap) at (1.35,0.55)
+     {1. cap tier: past $d_i + 2B_i$,\\earliest cap first};
+  \node[box, minimum width=25mm, fill=cours!12, draw=cours, anchor=west] (rest) at (1.35,-0.55)
+     {2. all other requests};
+  \draw[flow] (q.east) -- (cap.west);
+  \draw[flow] (q.east) -- (rest.west);
+  \node[box, minimum width=20mm, fill=cours!8, draw=cours, anchor=west] (sc) at (4.55,-0.2)
+     {\textbf{srpt-cap}: fewest bytes};
+  \node[box, minimum width=20mm, fill=cours!8, draw=cours, anchor=west] (hf) at (4.55,-0.95)
+     {\textbf{hot-first}: largest $h_i$};
+  \draw[flow] (rest.east) -- (sc.west);
+  \draw[flow] (rest.east) -- (hf.west);
+\end{tikzpicture}

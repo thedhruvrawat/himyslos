@@ -1,0 +1,20 @@
+% Standalone wrapper: renders one report figure as a vector PDF in the acmart fonts.
+% Usage (from report/): pdflatex -jobname=NAME "\def\figfile{PATH}\input{final/build/wrap.tex}"
+\documentclass[border=1.5pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{libertine}
+\usepackage[libertine]{newtxmath}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, calc, fit, backgrounds, shapes.misc}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\usepgfplotslibrary{fillbetween}
+\setlength{\columnwidth}{241.14749pt}
+\setlength{\textwidth}{506.295pt}
+\def\efigdir{figdata}
+\input{figures/style.tex}
+\begin{document}
+\setlength{\columnwidth}{241.14749pt}\setlength{\linewidth}{241.14749pt}%
+\input{\figfile}
+\end{document}

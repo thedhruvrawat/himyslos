@@ -1,0 +1,379 @@
+\documentclass[sigconf,nonacm,10pt]{acmart}
+\settopmatter{printacmref=false, printccs=false, printfolios=true}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\pagestyle{plain}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\emergencystretch=1.5em
+\captionsetup{skip=3pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+
+\begin{document}
+
+\title{Hot-First: Grading Late Work in the KV Send Queue of Disaggregated LLM Serving}
+
+\author{Dhruv Rawat}
+\affiliation{\institution{University of Michigan}\city{Ann Arbor}\country{USA}}
+\author{Yuchen Wang}
+\affiliation{\institution{University of Michigan}\city{Ann Arbor}\country{USA}}
+\author{Jordan Hernandez-Mares}
+\affiliation{\institution{University of Michigan}\city{Ann Arbor}\country{USA}}
+\renewcommand{\shortauthors}{Rawat, Wang, and Hernandez-Mares}
+
+\begin{abstract}
+Disaggregated LLM serving moves each request's key-value (KV) cache from a prefill graphics processing unit (GPU) to a decode GPU, and the first
+token waits for that transfer. SGLang sends these transfers first come, first served, through serial workers that
+read no deadline. Under overload, requests that are already late sit at the head of the queue and hold up requests
+that could still be on time. We treat time-to-first-token targets as soft deadlines with a time-utility function
+that decays exponentially after the deadline, and we never drop a request: requests bound to miss move to a
+low-priority queue. On SGLang with an A100, this demotion meets 8.2\% more deadlines than first-in, first-out (FIFO) order and drops nothing. To
+order the late work, we propose two send orders behind a lateness cap: \emph{srpt-cap} sends the fewest remaining
+bytes first, and \emph{hot-first} sends the request that would lose the most utility per second of its own work. In
+our simulator, hot-first delivers 20.1\% more utility than FIFO and 3.5\% more than demotion, and the cap cuts the
+worst lateness 4.5$\times$ for 1.9\% of utility. We implement both orders in SGLang's KV send queue.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+\label{sec:intro}
+
+Large language model (LLM) serving engines now split each request across two pools of graphics processing units (GPUs). A prefill instance
+processes the prompt and builds its key-value (KV) cache; a decode instance then generates the output tokens from
+that cache~\cite{zhong2024distserve,patel2024splitwise,qin2025mooncake}. Between the two sits a transfer of the whole
+cache, 2.68\,GB in BF16 (16-bit brain floating point) for an 8K-token prompt on Llama-3.1-70B. The user sees the first token only after the
+transfer lands, so it sits on the path of the time to first token (TTFT), the latency that serving systems promise
+in their service-level objectives (SLOs). A TTFT target is a soft deadline: a late answer is worth less, but it is
+still worth something.
+
+SGLang~\cite{sglang2024} sends KV chunks first in, first out (FIFO). Under overload, the head of its send queue is
+often a request that has already missed its deadline, and the worker's time on that \emph{dead work} blocks live
+requests behind it. On SGLang with an A100, for 69\% of the requests that a deadline-aware order rescued, FIFO's
+worker time on dead requests ahead of them covers their lateness on its own.
+
+\paragraph{Our approach.} We give each answer a time-utility function and keep every request. Requests bound to miss
+move to a low-priority queue instead of being dropped. On SGLang with an A100, that alone meets 8.2\% more deadlines
+than FIFO with nothing dropped. The order \emph{inside} the low-priority queue then decides how much utility the late
+answers keep; served oldest first, it sends the most overdue request first.
+
+\paragraph{Our orders.} We propose two orders behind a lateness cap:
+srpt-cap and hot-first. In our simulator, they deliver 0.912 and 0.914 utility per request, against 0.883 for
+demotion and 0.764 for FIFO, and the cap bounds the tail at a small cost.
+
+\paragraph{Contributions.} (1) A measurement of head-of-line blocking by already-late requests in SGLang's KV send
+queue on hardware. (2) Srpt-cap and hot-first, two never-drop send orders with a backlog-relative tail bound. (3) An
+implementation in SGLang with an independent order auditor. (4) An evaluation on SGLang (A100 and A30 GPUs) and in a
+simulator.
+
+\section{The Problem: Late Work Blocks the KV Sender}
+\label{sec:problem}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig_pipeline.pdf}
+  \caption{Prefill/decode serving with SGLang's KV sender. One serial worker per destination queue sends the chunk at
+  the head to completion before the next, so late requests at the head delay the live requests behind them
+  (diagram).}
+  \label{fig:pipeline}
+\end{figure}
+
+\paragraph{Prefill/decode (P/D) serving.} A request's class, set by prompt length, fixes a TTFT budget $B_i$ and a
+deadline $d_i = a_i + B_i$. The prefill computes the KV cache in chunks, the cache moves to the decode, and the decode
+runs its first step. TTFT is the latest of the prefill end, the arrival of the last KV byte and the decode's memory
+grant, plus one decode step, so any wait for the transfer adds to TTFT one for one.
+
+\paragraph{SGLang's sender.} SGLang's Mooncake connector (and, on SGLang main, its NIXL connector for NVIDIA's Inference Xfer Library) keeps four transfer queues per
+prefill process and put each request's chunks in one of them by destination (Figure~\ref{fig:pipeline}). One worker
+per queue takes the head chunk, waits until the prefill pass that produces it has finished, and sends it to
+completion. With one decode instance, every request shares one queue. Nothing in the queue reads a deadline, a size
+or a priority, and a late request is sent in full unless the client aborts it.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.92\columnwidth]{figures/fig_hol.pdf}
+  \caption{Head-of-line blocking (illustration). Under FIFO, the worker sends two late requests, $D_1$ and $D_2$, and
+  the live request $L$ misses too. Sending $L$ first saves it, and $D_1$ and $D_2$ are still answered.}
+  \label{fig:hol}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig_pair.pdf}
+  \caption{On SGLang with an A100 (stock): TTFT of a 1,024-token request alone and sent 0.2\,s after a
+  30,720-token request (medians of 5 repeats).}
+  \label{fig:pair}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\columnwidth]{figures/fig_buckets.pdf}
+  \caption{On SGLang with an A100 (stock, one run at 10$\times$ compression, 303 missed requests): where missed
+  requests' TTFT goes. 72.9\% is spent between the end of their own prefill and the arrival of their KV.}
+  \label{fig:buckets}
+\end{figure}
+
+\paragraph{Measured on SGLang (A100).} We measured stock SGLang 1b38828 on one A100 shared by prefill and decode,
+with Qwen2.5-7B and KV over Mooncake's Transmission Control Protocol (TCP) transport on loopback. A 1,024-token request sent 0.2\,s after a
+30,720-token one has a TTFT of 4.47\,s, against 0.14\,s alone; 1.25\,s of it is the wait between the end of its own
+prefill and its first KV send (Figure~\ref{fig:pair}). Under the conversation trace at 10$\times$ compression, 72.9\% of
+the missed requests' TTFT comes after their own prefill ends and before their KV lands (Figure~\ref{fig:buckets}).
+During that wait, the send worker was busy with other requests' transfers 84\% of the time. The median wait is 8.8\,s for
+requests that missed and 0.34\,s for requests that met their deadline.
+
+\paragraph{Head-of-line blocking.} Two properties make dead work common: the worker is serial, so dead work delays
+everything behind it, and chunks enter the queue roughly in arrival order, so the head holds the oldest, most overdue
+requests (Figure~\ref{fig:hol}). Deadline order does not fix this. Earliest deadline first (EDF) sends the request
+with the earliest deadline, and a request whose deadline passed long ago has the earliest deadline of all.
+
+\section{The Idea: Soft Deadlines, Never Drop}
+\label{sec:idea}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\columnwidth]{figures/fig_utility.pdf}
+  \caption{The time-utility function (no data). Utility is 1 up to the deadline and decays exponentially after it,
+  with time constant $\tau_i$ equal to the class's TTFT budget. The on-time count is the limit $\tau \to 0$.}
+  \label{fig:utility}
+\end{figure}
+
+Dropping late requests removes dead work and raises the on-time count, because that count gives a late answer no
+utility. Users do not see it that way: an answer 1\,s late is worth more than one 60\,s late, and both are worth more
+than none. Request $i$ whose first token arrives at $t$ has utility
+\begin{equation}
+U_i(t) = \begin{cases} 1 & t \le d_i,\\ e^{-(t-d_i)/\tau_i} & t > d_i,\end{cases}\qquad \tau_i = B_i
+\label{eq:utility}
+\end{equation}
+(Figure~\ref{fig:utility}), with budgets of 2, 6 and 10\,s for prompts of at least 0, 8,192 and 32,768 tokens. With
+$\tau_i = 2$\,s, an answer 1\,s late keeps 0.61 and one 10\,s late keeps 0.007. The goal is to maximize $\sum_i U_i$
+and drop no request; the on-time count is the limit $\tau_i \to 0$.
+
+The first step is \emph{demotion}: move each request predicted to miss into a low-priority queue served after the
+others, and drop nothing. The open question is the order inside that queue. Served oldest first, it sends the most
+overdue request, which has the least utility left, ahead of fresher ones. The loss $1 - U_i$ is zero before the
+deadline and concave after it, so a pure cost-rate rule sees zero cost for every live request and sends late work
+first, and after the deadline it serves the least late first and can starve the oldest request. Our orders fix the
+first problem with a look-ahead and the second with a cap.
+
+\section{Design: A Cap, Then Size or Utility Loss}
+\label{sec:design}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig_tiers.pdf}
+  \caption{The send order at each pick (diagram). Requests past their cap go first, earliest cap first; the rest go
+  by srpt-cap's or hot-first's key. No request leaves the queue.}
+  \label{fig:tiers}
+\end{figure}
+
+At each pick, the worker chooses among queued requests whose head chunk is ready (Figure~\ref{fig:tiers}). Let $b_i$
+be $i$'s remaining bytes, $Q$ the remaining bytes of all queued requests in the shard, $\hat r$ a moving average of
+the loaded send rate and $\delta$ one decode step.
+
+\paragraph{The cap tier.} A request is capped once $\mathit{now} + \delta > c_i = d_i + 2B_i$. Capped requests go
+first, earliest cap first. Once capped, a request waits only behind requests with earlier caps, so it completes
+within the time to drain, at the slowest send rate, the unfinished bytes of every request with a cap no later than
+its own, plus its own bytes, one chunk in flight per chunk of its own, and any time its chunks are not yet produced.
+Its lateness is at most $2B_i$ plus that backlog term. Under sustained overload the backlog itself grows, and no order
+that never drops bounds lateness absolutely. A capped request keeps utility of at most $e^{-2} = 0.135$.
+
+\paragraph{Srpt-cap.} Below the cap, srpt-cap sends the request with the fewest remaining bytes, as shortest
+remaining processing time (SRPT) does. It needs no rate estimate. Size order captures most of the utility when SLO
+classes track prompt length, as they do here: a request with few bytes left needs little worker time to save a whole
+unit of utility, and short prompts have the tightest budgets.
+
+\paragraph{Hot-first.} Below the cap, hot-first ranks requests by the utility they lose if they wait:
+\begin{align*}
+p_i &= b_i/\hat r, \quad f_i = \mathit{now} + p_i + \delta, \quad W_i = (Q - b_i)/\hat r,\\
+h_i &= \bigl(U_i(f_i) - U_i(f_i + W_i)\bigr)/p_i.
+\end{align*}
+$f_i$ is $i$'s first token if it goes now, and $W_i$ is its wait if every other queued request goes first, the
+largest delay any work-conserving order of the present queue can give it. The worker sends requests with $h_i > 0$,
+largest first; then live requests that lose nothing by waiting, earliest deadline first; then the rest, least
+normalized lateness $(f_i - d_i)/\tau_i$ first. Ties go by enqueue order, and a chunk in flight runs to its end.
+
+For a late request, $h_i = U_i(f_i)(1 - e^{-W_i/\tau_i})/p_i$: current utility per second of work, so less late and
+shorter requests go first, Locke's value density~\cite[p.~43]{clark1990scheduling} with a decaying utility. A live
+request goes ahead of a late request of the same size only if it would lose more utility by waiting than the late
+request still holds. Among late requests that share one $\tau$, all present at once on one machine, Rothkopf's ratio
+rule orders them optimally~\cite[p.~99]{lenstra2020elements}; when $W_i \gg \tau$, hot-first's ranking agrees with it
+at leading order.
+
+\paragraph{The $\tau \to 0$ limit.} Let $\tau_i \to 0$ with the cap held at $d_i + 2B_i$. Late requests have
+$U_i(f_i) \to 0$ and fall to the last tier, and live requests at risk get $h_i \to 1/p_i$. The order becomes: capped
+requests; live requests at risk, shortest first; live requests with slack, earliest deadline first; late requests.
+Below the cap this is live before dead. The cap must be defined on $B_i$, not on $\tau_i$; otherwise it collapses onto
+the deadline and every late request jumps ahead in deadline order, which is EDF's failure.
+
+\section{Implementation}
+\label{sec:impl}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.96\columnwidth]{figures/fig_system.pdf}
+  \caption{What we built (diagram). The client sends each request's deadline and class; the order module picks the
+  next chunk; every pick is logged, and an independent auditor replays the order from the log.}
+  \label{fig:system}
+\end{figure}
+
+\paragraph{The patch.} We change SGLang 1b38828 in one place: the send queue of its Mooncake connector
+(Figure~\ref{fig:system}). We replace the per-shard FIFO with an ordered queue that keeps one deque per request, so a
+request's chunks stay in order, and the worker picks the ready head chunk with the best key. A send order is then a
+key function over the requests at the head of the queue. The patch adds 27 lines to the connector (and changes one),
+11 to the prefill scheduler, and one 871-line module, most of it rule documentation and checks, that holds the
+orders, including FIFO (the stock order, run through the patched path), EDF, SRPT, demotion, srpt-cap and hot-first.
+An earlier patch of ours carries each request's deadline and class from a request header to the prefill, and a
+server setting selects the order. Hot-first estimates $\hat r$ with an exponentially weighted moving average
+($\alpha = 0.2$) of bytes over send seconds, updated per send.
+
+\paragraph{Checks.} The module is pure Python with injected readiness, clock and failure calls. Its 130 unit tests run
+without a GPU and check, among others, that FIFO reproduces the stock order, the tier, cap and $\tau \to 0$ orders,
+and that hot-first and srpt-cap never fail a request. Every pick logs its key, its inputs and the runner-up's key, and
+an independent auditor replays the reordering orders from the log and stops a run on a mismatch.
+
+\paragraph{Simulator.} Our flow-level simulator models one prefill instance with the testbed's prefill timing fit,
+four layer-wise KV units per request and one link, and implements the same order rules in its own code.
+
+\section{Evaluation}
+\label{sec:eval}
+
+\subsection{Order in SGLang beats FIFO (A100)}
+\label{sec:eval-hw}
+
+\paragraph{Setup (SGLang with an A100).} One A100 runs SGLang 1b38828 with our patch and Qwen2.5-7B, prefill and
+decode co-located, KV over Mooncake's TCP transport on loopback. The workload is the Mooncake conversation
+trace~\cite{qin2025mooncake} at 10$\times$ compression, prompts clipped at 30,000 tokens and classed by their original
+length. At this load FIFO meets 58\% of deadlines. A replicate is one disjoint trace window; we report the geometric
+mean over windows of each order's on-time count relative to FIFO, with 95\% exact sign-flip intervals. Demotion is
+scored on 13 windows; EDF and SRPT come from an earlier 10-window run of the same setup.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.92\columnwidth]{figures/fig_order_hw.pdf}
+  \caption{Deadlines met relative to stock FIFO, on SGLang with an A100. Bars: geometric mean over trace windows with
+  95\% sign-flip intervals; dots: single windows; right: share dropped. $^{\dagger}$An earlier 10-window run, not
+  paired with the 13-window demotion run.}
+  \label{fig:order}
+\end{figure}
+
+\paragraph{Results.} Demotion moves each request predicted to miss into a low-priority queue, keeps EDF among the
+rest, and serves the low-priority queue oldest first. It meets 8.2\% more deadlines than FIFO (1.082 [1.055, 1.110])
+and drops no request (Figure~\ref{fig:order}). SRPT meets 4.2\% more (1.042 [1.020, 1.064]), but it costs the longest
+class 5.0 points of on-time share. EDF meets only 0.7\% more (1.007 [1.000,
+1.014]), because it serves dead work first.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.97\columnwidth]{figures/fig_deadwork.pdf}
+  \caption{Dead work on FIFO's timeline, on SGLang with an A100 (13 windows, measured after the runs). ``Rescued'':
+  FIFO missed, demotion met.}
+  \label{fig:deadwork}
+\end{figure}
+
+\paragraph{Dead work ahead of rescued requests.} On FIFO's own timeline, we summed for each request the worker time spent
+on requests already past their deadline, between its prefill end and the start of its last chunk's send. For 99 of
+the 143 requests that FIFO missed and demotion met (69\%), that dead time alone covers the request's lateness; for
+requests missed under both orders it does so for 154 of 1,008 (15\%) (Figure~\ref{fig:deadwork}). The gap holds within
+lateness strata: 66\% against 10\% for requests 0 to 1\,s late. The test credits all dead time as removable, so it
+measures association: dead work ahead separates the requests that demotion rescues from the rest.
+
+\paragraph{The low-priority queue needs an order.} Demotion's low-priority queue held 34\% of requests and dropped
+none. Served oldest first, it sent the earlier-deadline request first in 948 of 1,366 cross-class
+pairs (69.4\%).
+
+\subsection{The send queue and the tail (A30)}
+\label{sec:eval-a30}
+
+\paragraph{Setup (SGLang with A30 GPUs).} Two hosts, each with one A30, run our patched SGLang with Qwen2.5-3B,
+prefill and decode co-located, on 36 segments of the Mooncake tool-agent trace. Lateness is first token minus
+deadline.
+
+\paragraph{The send queue binds.} An order can act only when two or more requests are ready to send. In FIFO runs on
+one host, 63\% of 2,262 send decisions had two or more ready requests.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.92\columnwidth]{figures/fig_tail_a30.pdf}
+  \caption{Per-segment p99 lateness on SGLang with A30 GPUs (36 segments), failed requests counted as worst case:
+  srpt-cap against demotion with a least-late-first low-priority tier. Points on the ``fail'' lines are segments
+  whose p99 is a failed request.}
+  \label{fig:tail}
+\end{figure}
+
+\paragraph{Tail against least-late-first.} The cap tier is meant to bound lateness. Least-late-first, Cascade's order
+for its low-priority tier~\cite{adnan2026cascade}, serves the most recently late request first, so the oldest late
+requests wait longest. We ran srpt-cap and demotion with a least-late-first low-priority tier. With failed requests
+counted as worst case, srpt-cap's p99 lateness is below least-late-first's in 31 of 36 segments; over the 30 segments
+where both are finite, the median ratio is 0.62 (Figure~\ref{fig:tail}).
+
+\subsection{Utility and the cap (simulator)}
+\label{sec:eval-sim}
+
+\paragraph{Setup (simulator).} The simulator replays 10 windows of the same conversation trace with the same budgets,
+with the link rate set so that FIFO meets 58.6\% of deadlines, near the A100 runs, and a lighter load where FIFO meets
+75\%. Every order reads the exact send rate. A ratio is the geometric mean over windows of per-window ratios of mean
+utility.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.92\columnwidth]{figures/fig_sim_utility.pdf}
+  \caption{In our simulator: mean utility per request at $\tau_i = B_i$ (mean over 10 trace windows, heavier load).
+  No order drops a request.}
+  \label{fig:simutil}
+\end{figure}
+
+\paragraph{Utility.} Hot-first delivers 0.914 utility per request and srpt-cap 0.912, against 0.883 for demotion,
+0.860 for EDF and 0.764 for FIFO (Figure~\ref{fig:simutil}). Hot-first's gain over demotion is 3.5\% (higher in 9 of
+10 windows), and 3.7\% at the lighter load (10 of 10). Its gain over FIFO is 20.1\% and 9.4\% at the two loads.
+Srpt-cap delivers within 1\% of hot-first at both loads (hot-first/srpt-cap 1.002 and 1.007), so size order carries
+most of the gain, and srpt-cap gets it without a rate estimate.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig_cap_tradeoff.pdf}
+  \caption{In our simulator: worst lateness (maximum over 10 windows) against mean utility. Arrows: the cap applied to
+  hot-first and to SRPT.}
+  \label{fig:cap}
+\end{figure}
+
+\paragraph{The cap's trade-off.} Without the cap, size-and-utility orders starve large, late requests: the worst
+lateness is 140.7\,s for hot-first and 82.1\,s for SRPT (Figure~\ref{fig:cap}). The cap cuts hot-first's worst
+lateness 4.5$\times$, to 31.5\,s, for 1.9\% of utility at the heavier load (hot-first without cap/hot-first 1.019)
+and 0.1\% at the lighter one. For SRPT it cuts the worst lateness to 25.4\,s, for 0.9\% of mean utility (0.920
+against 0.912).
+
+\section{Related Work and Limits}
+\label{sec:related}
+
+\paragraph{Related work.} Datacenter transports stop serving hopeless flows: D3 quenches flows past their deadline,
+PDQ and Karuna terminate flows that cannot finish in time, and pFabric drops the lowest-priority packets on
+overflow~\cite{wilson2011d3,hong2012pdq,chen2016karuna,alizadeh2013pfabric}; D3 treats a flow past its deadline as useless. Real-time
+scheduling gives tasks time-value functions and sheds by value density~\cite{clark1990scheduling}. LLM schedulers
+that keep late requests act on GPU compute or admission: Cascade serves its low-priority tier least late
+first~\cite{adnan2026cascade}, Niyama serves relegated requests at low load~\cite{goel2025niyama}, and TimelyLLM
+dispatches by linearly decaying utility~\cite{ling2024timelyllm}; Scorpio and SLOs-Serve reject or reroute predicted
+misses~\cite{tang2025scorpio,chen2025slosserve}. Nuska schedules P/D network flows by urgency classes~\cite{nuska}.
+TensorRT-LLM's opt-in decode admission for P/D serves a late tier oldest first.\footnote{TensorRT-LLM,
+\url{https://github.com/NVIDIA/TensorRT-LLM}, commit 50b8ea2a, gen\_admission\_queue.py.} We order the P/D KV send
+queue itself and grade the late work inside its low-priority tier.
+
+\paragraph{Limits.} The A100 measurements come from one GPU shared by prefill and decode, KV over loopback TCP, and the
+Mooncake conversation trace; the A30 runs use the tool-agent trace. All concern the order of the engine's serial send worker, not networks or NICs. The
+effect needs overload. Setting $\tau_i$ to the class budget is a modeling choice; an operator who knows how fast late
+answers lose utility sets $\tau_i$ to match. With prefill and decode on separate hosts, one run on SGLang with an A100
+at high load spent about 90\% of TTFT waiting for decode memory and 2.5\% in the send queue; there the same keys can
+order decode admission.
+
+\section{Conclusion}
+\label{sec:concl}
+
+Late requests at the head of SGLang's serial KV send queue block live ones. On SGLang with an A100, demotion to a
+low-priority queue meets 8.2\% more deadlines than FIFO and drops nothing, and FIFO's dead work covers the lateness
+of 69\% of the requests it rescues. Srpt-cap and hot-first order the late work behind a lateness cap and never drop. In our simulator they
+deliver 0.912 and 0.914 utility per request against 0.764 for FIFO, and the cap cuts the worst lateness 4.5$\times$
+for 1.9\% of utility. Srpt-cap needs no rate estimate, so it is the simpler of the two.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\end{document}

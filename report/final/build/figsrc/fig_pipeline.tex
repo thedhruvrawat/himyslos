@@ -1,0 +1,16 @@
+% P/D pipeline with SGLang's serial KV send worker (diagram, no data).
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \node[box, minimum width=10mm, minimum height=8mm, fill=cship2!25] (pre) at (0,0) {Prefill\\GPU};
+  \foreach \i/\c/\t in {0/cfail/late,1/cfail/late,2/cours/live,3/cours/live}{
+    \node[req, minimum width=6.2mm, fill=\c!20, draw=\c] (q\i) at (3.75-\i*0.7,0) {\t};
+  }
+  \node[note, anchor=south] at (2.7,0.3) {send queue};
+  \node[box, minimum width=8mm, minimum height=7mm, fill=cours!8, draw=cours] (w) at (4.85,0) {serial\\[-1pt]worker};
+  \node[box, minimum width=10mm, minimum height=8mm, fill=cship2!25] (dec) at (6.75,0) {Decode\\GPU};
+  \draw[flow] (pre.east) -- node[note, above] {KV} ($(q3.west)+(-0.04,0)$);
+  \draw[flow] (q0.east) -- (w.west);
+  \draw[kv] (w.east) -- (dec.west);
+  \draw[flow] (dec.south) -- ++(0,-0.35) node[note, anchor=north] {first token};
+  \draw[flow] (pre.south) ++(0,-0.7) node[note, anchor=north] {prompt} -- (pre.south);
+  \node[note, text=cfail, anchor=north] at (3.4,-0.3) {head of the queue};
+\end{tikzpicture}

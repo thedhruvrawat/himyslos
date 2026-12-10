@@ -1,0 +1,17 @@
+% Hardware (SGLang, one shared A100, loopback TCP, stock): a 1,024-token request Y sent 0.2 s after a 30,720-token
+% request. Medians of 5 repeats. Source: results/engine_e0/diag/pairs_summary.txt (s0_stock, pair_30720_1024_0.2:
+% ttft_Y 4.468, ttft_Y_solo 0.1417, handoff_wait_Y 1.247); docs/ENGINE_E0_2026-11-26.md:356-362.
+\begin{tikzpicture}
+\begin{axis}[paperplot, xbar stacked, height=0.30\columnwidth, width=0.66\columnwidth, bar width=8pt,
+    xmin=0, xmax=5, ymin=-0.6, ymax=1.6, ytick={0,1}, ymajorgrids=false, xmajorgrids,
+    yticklabels={{alone}, {after a 30K-token request}}, y tick label style={font=\figlab},
+    xlabel={TTFT of a 1,024-token request (s)}, enlarge y limits=false, clip=false,
+    legend style={at={(0.5,1.04)}, anchor=south, legend columns=1, font=\figtick}]
+  \addplot[draw=cship, fill=cship2!60] coordinates {(0.1417,0) (3.221,1)};
+  \addlegendentry{prefill wait behind the large request, and other}
+  \addplot[draw=cfail, fill=cfail!45] coordinates {(0,0) (1.247,1)};
+  \addlegendentry{wait from own prefill end to first KV send}
+  \node[note, anchor=west] at (axis cs:0.2,0) {0.14\,s};
+  \node[note, anchor=west] at (axis cs:4.52,1) {4.47\,s};
+\end{axis}
+\end{tikzpicture}

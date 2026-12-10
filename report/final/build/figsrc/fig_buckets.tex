@@ -1,0 +1,17 @@
+% Hardware (SGLang, one shared A100, loopback TCP, stock, compress 0.1, one run, 303 missed requests): shares of
+% missed TTFT. Source: results/engine_e0/diag/buckets_diag.txt (L0_stock_c0.1 share_of_missed_ttft).
+\begin{tikzpicture}
+\begin{axis}[paperplot, xbar stacked, height=0.22\columnwidth, width=0.98\columnwidth, bar width=9pt,
+    xmin=0, xmax=100, ymin=-0.5, ymax=0.5, ytick=\empty, ymajorgrids=false, xmajorgrids,
+    xlabel={Share of missed requests' TTFT (\%)}, enlarge y limits=false, clip=false,
+    legend style={at={(0.5,1.06)}, anchor=south, legend columns=2, font=\figtick}]
+  \addplot[draw=cship, fill=cship2!35] coordinates {(10.8,0)};
+  \addlegendentry{waiting to start prefill}
+  \addplot[draw=cship, fill=cship2!75] coordinates {(16.1,0)};
+  \addlegendentry{own prefill}
+  \addplot[draw=cfail, fill=cfail!45] coordinates {(72.9,0)};
+  \addlegendentry{prefill end to KV landed}
+  \addplot[draw=ckv, fill=ckv!45] coordinates {(0.2,0)};
+  \addlegendentry{KV landed to first token}
+\end{axis}
+\end{tikzpicture}

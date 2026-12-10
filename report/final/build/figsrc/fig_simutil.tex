@@ -1,0 +1,14 @@
+% Simulator: mean utility per request at tau = B (HOT_FIRST_DESIGN.md:204-213; simulator, 10 windows).
+\begin{tikzpicture}
+\begin{axis}[paperplot, height=0.40\columnwidth, width=0.72\columnwidth,
+    xmin=0.74, xmax=0.95, ymin=-0.6, ymax=4.6, ytick={0,1,2,3,4}, ymajorgrids=false, xmajorgrids,
+    yticklabels={FIFO, EDF, {demotion, oldest first}, \textbf{srpt-cap}, \textbf{hot-first}},
+    y tick label style={font=\figlab}, xlabel={Mean utility per request ($\tau_i = B_i$)},
+    xtick={0.75,0.80,0.85,0.90,0.95},
+    xticklabel style={/pgf/number format/.cd, fixed, precision=2},
+    nodes near coords, nodes near coords style={font=\figtick, anchor=west, xshift=2pt, /pgf/number format/.cd, fixed, precision=3, fixed zerofill},
+    point meta=x, enlarge y limits=false, clip=false]
+  \addplot[only marks, mark=square*, cship, mark size=2.3pt] coordinates {(0.764,0) (0.860,1) (0.883,2)};
+  \addplot[only marks, mark=*, cours, mark size=2.6pt] coordinates {(0.912,3) (0.914,4)};
+\end{axis}
+\end{tikzpicture}
