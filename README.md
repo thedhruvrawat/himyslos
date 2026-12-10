@@ -1,4 +1,4 @@
-# Himyslos: interactive demo
+# How I Met Your SLOs (himyslos): interactive demo
 
 An interactive, single-page demo of how the order of the KV send queue changes outcomes in disaggregated
 (prefill/decode) LLM serving.
