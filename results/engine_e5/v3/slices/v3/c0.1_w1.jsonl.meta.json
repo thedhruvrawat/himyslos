@@ -1,0 +1,36 @@
+{
+ "trace": "mooncake_conversation",
+ "trace_sha256": "e8ba3c9f53f46d9541d76881c65e68c88af814d8cdfdaf769fd2aabe7169810b",
+ "start_s": 1854.0,
+ "wall_s": 660.0,
+ "compress": 0.1,
+ "seed": 0,
+ "max_prompt": 30000,
+ "classes": [
+  [
+   "short",
+   2.0,
+   0
+  ],
+  [
+   "long",
+   6.0,
+   8192
+  ],
+  [
+   "very_long",
+   10.0,
+   32768
+  ]
+ ],
+ "n": 210,
+ "clipped": 22,
+ "offered_rps": 0.3181818181818182,
+ "per_class": {
+  "short": 128,
+  "long": 62,
+  "very_long": 20
+ },
+ "commit": "6597bc8daa1b9386180e0873fd7194189577fe81",
+ "dirty": true
+}
