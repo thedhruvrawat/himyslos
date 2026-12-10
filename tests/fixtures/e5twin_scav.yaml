@@ -1,0 +1,40 @@
+# EXPLORATORY, simulation, never evidence (D334). The background-order screen for E9 alternative S.
+# Runner: analysis/exploratory/e5twin_scav.py. Scorer: analysis/exploratory/e5twin_scav_score.py (D334's rule).
+# The twin is configs/explore/e5twin_kvsim.yaml's base (copied below unchanged); only the slices, windows and arms
+# differ. All values were fixed before any screen result was computed.
+experiment: e5twin_scav
+label: "exploratory, simulation (kvsim twin of the E5 testbed), background-order screen (D334), not evidence"
+
+# E5c's primary windows x0 to x11 (trace [2406 + 60k, 2466 + 60k)), held out from E9's w0 to w9 (rule 7).
+slices_dir: results/engine_e5/v3/slices_e5c
+windows: [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11]
+compress: 0.1
+warmup_trace_s: 6.0
+kv_bytes_per_token: 57344
+
+prefill:
+  fixed: -0.0023287359813155754
+  per_token: 6.327045433605791e-05
+  per_token2: 1.4016762466960604e-09
+prefill_instances: 1
+decode_step_s: 0.010
+units: 4
+mode: layerwise
+link_GBps: 0.4805  # D338: E5c fifo median busy rate on the screen's own windows x0 to x11 (e5c_primary.json rates_median), not w0 to w9
+sample_s: 0.05
+
+# The walk's believed rate is R_opt = 2.16e9 B/s (D270), as in e5twin_ropt's v3_mh_ropt and E9.
+# mh_scav: mh_opt's walk; victims go to the background class for good (hopeless_cap_s 1e9: never promoted) and are
+# dropped at deadline + G x budget (late_abort G); bg is the background order (ScavScheme.bg_key).
+arms:
+  fifo:   {ordering: fifo, chooser: pin}
+  mh_opt: {ordering: mh, chooser: pin, hopeless_cap_s: 1.0e9, true_drop: true, mh_compute_test: false,
+           rate_GBps: 2.16}
+  mh_scav_arrival_g1: {ordering: mh, chooser: pin, hopeless_cap_s: 1.0e9, mh_compute_test: false, rate_GBps: 2.16, late_abort: 1, bg: arrival}
+  mh_scav_arrival_g2: {ordering: mh, chooser: pin, hopeless_cap_s: 1.0e9, mh_compute_test: false, rate_GBps: 2.16, late_abort: 2, bg: arrival}
+  mh_scav_cap_g1:     {ordering: mh, chooser: pin, hopeless_cap_s: 1.0e9, mh_compute_test: false, rate_GBps: 2.16, late_abort: 1, bg: cap}
+  mh_scav_cap_g2:     {ordering: mh, chooser: pin, hopeless_cap_s: 1.0e9, mh_compute_test: false, rate_GBps: 2.16, late_abort: 2, bg: cap}
+  mh_scav_srpt_g1:    {ordering: mh, chooser: pin, hopeless_cap_s: 1.0e9, mh_compute_test: false, rate_GBps: 2.16, late_abort: 1, bg: srpt}
+  mh_scav_srpt_g2:    {ordering: mh, chooser: pin, hopeless_cap_s: 1.0e9, mh_compute_test: false, rate_GBps: 2.16, late_abort: 2, bg: srpt}
+  mh_scav_mh_g1:      {ordering: mh, chooser: pin, hopeless_cap_s: 1.0e9, mh_compute_test: false, rate_GBps: 2.16, late_abort: 1, bg: mh}
+  mh_scav_mh_g2:      {ordering: mh, chooser: pin, hopeless_cap_s: 1.0e9, mh_compute_test: false, rate_GBps: 2.16, late_abort: 2, bg: mh}
