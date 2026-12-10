@@ -1,0 +1,45 @@
+[project]
+name = "himyslos"
+version = "0.1.0"
+description = "Ordering late requests in the KV send queue of disaggregated LLM serving (CSE 589, Fall 2026)"
+requires-python = ">=3.12"
+dependencies = [
+    "aiohttp>=3.14.5",
+    "numpy>=2.5.3",
+    "pandas>=3.0.6",
+    "pyarrow>=26.0.1",
+    "pyyaml>=6.0.3",
+    "scipy>=1.18.1",
+    "tabulate>=0.10.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "ruff>=0.17.4",
+]
+
+[tool.pytest.ini_options]
+# importlib mode lets test files in different folders share a basename
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+# the kvsim simulator lives in sim/ and is imported from there
+pythonpath = ["sim"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+# the submitted report and its build scripts are kept byte for byte as submitted
+extend-exclude = ["report/final"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# analysis scripts kept byte for byte as they ran for the report (their sha256 is recorded with each run)
+"analysis/exploratory/hotfirst_screen.py" = ["UP017", "B023"]
+"analysis/exploratory/e9_mech/e9_mech.py" = ["E501", "B007", "B023", "F841"]
+"analysis/exploratory/e9_decay_rescore.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["kvsim"]

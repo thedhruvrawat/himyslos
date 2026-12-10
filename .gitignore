@@ -1,0 +1,15 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+# build outputs (make figures, make report, make slices-check)
+/build/
+# downloaded and normalized traces (make traces)
+traces/raw/
+traces/processed/
+traces/MANIFEST.md
+traces/STATS.md
+# simulator runs (make sim); the reference run stays tracked
+results/report_sim/2*/

@@ -1,0 +1,340 @@
+diff --git a/python/sglang/srt/disaggregation/decode.py b/python/sglang/srt/disaggregation/decode.py
+index 9f8ca03..da05db3 100644
+--- a/python/sglang/srt/disaggregation/decode.py
++++ b/python/sglang/srt/disaggregation/decode.py
+@@ -47,6 +47,7 @@ import torch.distributed as dist
+ 
+ from sglang.srt.configs.mamba_utils import Mamba2CacheParams
+ from sglang.srt.constants import GPU_MEMORY_TYPE_KV_CACHE
++from sglang.srt.disaggregation import deadline_shed as ds
+ from sglang.srt.disaggregation.base import KVPoll
+ from sglang.srt.disaggregation.base.conn import KVTransferDestination, StateType
+ from sglang.srt.disaggregation.checksum import (
+@@ -540,6 +541,11 @@ class DecodePreallocQueue(DecodeHiCachePreallocMixin):
+         self.pp_size = parallel.pp_size
+         self.num_reserved_decode_tokens = num_reserved_decode_tokens
+         self.transfer_backend = transfer_backend
++        # himyslos deadline shed: off unless SGLANG_DEADLINE_SHED_ENABLE=1; the first attention-TP rank
++        # publishes the running batch size B for the prefill's site pq
++        self.shed = ds.EngineShed.from_env(
++            role="decode", writer=parallel.attn_tp_rank == 0 and parallel.pp_rank == 0
++        )
+         # Queue for requests pending pre-allocation
+         self.queue = IndexedReqList(
+             ListKind.PD_PREALLOC,
+@@ -1656,6 +1662,68 @@ class DecodePreallocQueue(DecodeHiCachePreallocMixin):
+         for decode_req, prefill_dp_rank in resolved:
+             self._init_receiver(decode_req, prefill_dp_rank)
+ 
++    def _shed_prealloc(self, queue: List[DecodeRequest]) -> None:
++        """Site pa of the himyslos deadline shed (deadline_shed.py). Clocks differ across attention-TP ranks, so
++        the flags are MAX-reduced. A flagged request is aborted as a client abort of a prealloc request is
++        (`_abort_prealloc`: kv_receiver.abort() sends ABORT to the prefill), plus FINISH_ABORT so the abort scan
++        right after streams the failure and removes it in this pass."""
++        now = time.time()
++        b = len(self.scheduler.running_batch.reqs)
++        decisions = []
++        for decode_req in queue:
++            req = decode_req.req
++            decision = None
++            # A rebootstrapped (retracted) request has decoded already: never shed it.
++            if (
++                decode_req.kv_receiver is not None
++                and not decode_req.is_rebootstrap
++                and not req.time_stats.forward_entry_time
++                and not isinstance(req.finished_reason, FINISH_ABORT)
++            ):
++                decision = ds.decide(
++                    "pa",
++                    req.deadline_shed,
++                    req.deadline,
++                    now,
++                    len(req.origin_input_ids),
++                    b,
++                    req.deadline_that_scale,
++                    self.shed.model,
++                    ready=decode_req.waiting_for_input,
++                )
++            decisions.append(decision)
++        flags = all_reduce_flags(
++            flags=[int(d is not None and d.drop) for d in decisions],
++            group=self.gloo_group,
++            op=dist.ReduceOp.MAX,
++        )
++        for decode_req, decision, flag in zip(queue, decisions, flags):
++            req = decode_req.req
++            if decision is not None and self.tp_rank == 0:
++                if self.shed.log_once.should_log(req.rid, "pa", bool(flag)):
++                    logger.info(
++                        ds.log_line(
++                            rid=req.rid,
++                            site="pa",
++                            mode=req.deadline_shed,
++                            now=now,
++                            n=len(req.origin_input_ids),
++                            b=b,
++                            b_age=0.0,
++                            d=ds.Decision(bool(flag), decision.t_hat, decision.step),
++                            deadline=req.deadline,
++                        )
++                    )
++            if not flag:
++                continue
++            decode_req.kv_receiver.abort()
++            prepare_abort(
++                req,
++                ds.drop_message("pa", req.deadline_shed),
++                status_code=ds.DROP_STATUS,
++            )
++            self.shed.num_drops += 1
++
+     def move_preallocated(
+         self,
+         dst: ReqList,
+@@ -1714,6 +1782,13 @@ class DecodePreallocQueue(DecodeHiCachePreallocMixin):
+             )
+             queue.sort(key=lambda r: r.req.priority * priority_sign)
+             self.queue.reorder(queue)
++        # himyslos deadline shed: EDF over mode-edf requests (stable, so every other request keeps the order
++        # above), then site pa. Not under PP, as patch 0003.
++        if self.shed.enabled and not is_pp_mode:
++            if any(r.req.deadline_shed == "edf" for r in queue):
++                queue.sort(key=lambda r: ds.edf_key(r.req.deadline_shed, r.req.deadline))
++                self.queue.reorder(queue)
++            self._shed_prealloc(queue)
+ 
+         # First, remove all failed requests from the queue
+         for i, decode_req in enumerate(queue):
+@@ -1908,6 +1983,11 @@ class DecodePreallocQueue(DecodeHiCachePreallocMixin):
+                 if prefix_match is not None and prefix_match.l1_prefix_len > 0:
+                     self.tree_cache.unlock(decode_req.req.lock)
+                     decode_req.req.lock = None
++                # himyslos deadline shed: mode edf skips a request that does not fit (patch 0003); stock stops
++                if self.shed.enabled and ds.skip_when_no_fit(
++                    decode_req.req.deadline_shed, decode_req.req.deadline
++                ):
++                    continue
+                 break
+ 
+             if window_allocatable_tokens is not None:
+@@ -4441,6 +4521,17 @@ class SchedulerDisaggregationDecodeMixin:
+                 if req.kv.kv_committed_len is not None:
+                     req.extend_end = req.kv.kv_committed_len
+ 
++        # himyslos deadline shed, site dw: a loaded request left without a batch slot while the batch is full
++        if (
++            self.disagg_decode_prealloc_queue.shed.enabled
++            and get_parallel().pp_size == 1
++        ):
++            self._shed_waiting(
++                can_run_list,
++                batch_full=len(can_run_list) >= num_not_used_batch,
++                b=curr_batch_size,
++            )
++
+         if len(can_run_list) == 0:
+             return None
+         # They run from here on; one the checksum or the prebuilt result ends
+@@ -4538,6 +4629,71 @@ class SchedulerDisaggregationDecodeMixin:
+                 )
+         return {id(req) for req, done in zip(pending, ready.tolist()) if done}
+ 
++    def _shed_waiting(
++        self: Scheduler, can_run_list: List[Req], batch_full: bool, b: int
++    ) -> None:
++        """Site dw of the himyslos deadline shed (deadline_shed.py): requests in the decode waiting queue that this
++        pass did not admit and that never joined a decode batch (`time_stats.forward_entry_time` is set once, when a
++        request first joins one, so resumed retracted requests are not scanned; `is_retracted` is reset on resume,
++        `move_resumed`). Flags are MAX-reduced over the attention-TP group; a flagged request is aborted as
++        `_abort_waiting` does on decode."""
++        shed = self.disagg_decode_prealloc_queue.shed
++        admitted = {id(req) for req in can_run_list}
++        candidates = [
++            req
++            for req in self.waiting_queue
++            if id(req) not in admitted
++            and not req.time_stats.forward_entry_time
++            and not req.finished()
++        ]
++        if not candidates:
++            return
++        now = time.time()
++        decisions = [
++            ds.decide(
++                "dw",
++                req.deadline_shed,
++                req.deadline,
++                now,
++                len(req.origin_input_ids),
++                b,
++                req.deadline_that_scale,
++                shed.model,
++                batch_full=batch_full,
++            )
++            for req in candidates
++        ]
++        flags = all_reduce_flags(
++            flags=[int(d is not None and d.drop) for d in decisions],
++            group=self.attn_tp_cpu_group,
++            op=dist.ReduceOp.MAX,
++        )
++        for req, decision, flag in zip(candidates, decisions, flags):
++            if decision is not None and get_parallel().attn_tp_rank == 0:
++                if shed.log_once.should_log(req.rid, "dw", bool(flag)):
++                    logger.info(
++                        ds.log_line(
++                            rid=req.rid,
++                            site="dw",
++                            mode=req.deadline_shed,
++                            now=now,
++                            n=len(req.origin_input_ids),
++                            b=b,
++                            b_age=0.0,
++                            d=ds.Decision(bool(flag), decision.t_hat, decision.step),
++                            deadline=req.deadline,
++                        )
++                    )
++            if not flag:
++                continue
++            reason = FINISH_ABORT(
++                ds.drop_message("dw", req.deadline_shed), ds.DROP_STATUS
++            )
++            self.request_retirer.abort(
++                req, reason=reason, finished_reason=reason.to_json(), checkpoint=True
++            )
++            shed.num_drops += 1
++
+     def _preallocate_new_requests(self: Scheduler) -> None:
+         self.disagg_decode_prealloc_queue.move_preallocated(
+             self.disagg_decode_transfer_queue.queue
+@@ -4546,6 +4702,8 @@ class SchedulerDisaggregationDecodeMixin:
+     @scheduler_stage_method(SCHEDULER_STAGE_PROCESS_QUEUE)
+     def process_decode_queue(self: Scheduler, defer_prealloc: bool = False) -> bool:
+         """Return whether the overlap loop must preallocate after its launch."""
++        # himyslos deadline shed: publish the running batch size B every pass (site pq on the prefill reads it)
++        self.disagg_decode_prealloc_queue.shed.publish_b(self.running_batch.batch_size())
+         if self.enable_decode_hicache:
+             self.tree_cache.check_hicache_events()
+         elif (
+diff --git a/python/sglang/srt/disaggregation/prefill.py b/python/sglang/srt/disaggregation/prefill.py
+index db840f6..acecb0c 100644
+--- a/python/sglang/srt/disaggregation/prefill.py
++++ b/python/sglang/srt/disaggregation/prefill.py
+@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, List, Optional
+ import numpy as np
+ import torch
+ 
++from sglang.srt.disaggregation import deadline_shed as ds
+ from sglang.srt.disaggregation.base import KVPoll
+ from sglang.srt.disaggregation.base.conn import StateType
+ from sglang.srt.disaggregation.checksum import (
+@@ -52,6 +53,7 @@ from sglang.srt.disaggregation.utils import (
+     NetworkTransferWaiter,
+     ReqToMetadataIdxAllocator,
+     TransferBackend,
++    all_reduce_flags,
+     build_kv_layer_ids,
+     build_staging_slot_metadata,
+     get_dsa_tail_state_indices,
+@@ -290,6 +292,8 @@ class PrefillBootstrapQueue:
+         draft_kv_ring: Optional[DFlashDraftKVRing],
+     ):
+         parallel = get_parallel()
++        # himyslos deadline shed: off unless SGLANG_DEADLINE_SHED_ENABLE=1; site pq reads the decode's B
++        self.shed = ds.EngineShed.from_env(role="prefill", writer=False)
+         self.token_to_kv_pool = token_to_kv_pool
+         self.draft_token_to_kv_pool = draft_token_to_kv_pool
+         self.draft_kv_ring = draft_kv_ring
+@@ -788,6 +792,84 @@ class SchedulerDisaggregationPrefillMixin:
+                 # pending and the post-forward check resolves it.
+                 self.disagg_prefill_bootstrap_queue.finalize_bootstrap(req)
+ 
++    def shed_prefill_queue(self: Scheduler) -> None:
++        """Site pq of the himyslos deadline shed (deadline_shed.py), on the prefill waiting queue only. A request is
++        scanned while its first chunk has not entered a forward (`time_stats.forward_entry_time` is still 0; the
++        scheduler stamps it when the request first joins a prefill batch, and a chunked request has left this queue
++        for `chunked_reqs` by then) and its bootstrap is final (not an optimistic request). Written for the `early`
++        allocation policy with optimistic prefill off (its default). Flags are MAX-reduced over the attention TP and
++        CP groups. A drop first tells the decode, which holds this request's preallocation: a prefill-side abort
++        alone does not reach it (CommonKVSender.abort marks the room locally); then it is aborted as
++        `_abort_waiting` aborts a prefill request."""
++        shed = self.disagg_prefill_bootstrap_queue.shed
++        if not shed.enabled or get_parallel().pp_size > 1:
++            return
++        candidates = [
++            req
++            for req in self.waiting_queue
++            if not is_aborted(req)
++            and not req.pending_bootstrap
++            and req.disagg_kv_sender is not None
++            and not req.time_stats.forward_entry_time
++        ]
++        if not candidates:
++            return
++        now = time.time()
++        b, b_age = shed.prefill_b(now)
++        decisions = [
++            ds.decide(
++                "pq",
++                req.deadline_shed,
++                req.deadline,
++                now,
++                len(req.origin_input_ids),
++                b,
++                req.deadline_that_scale,
++                shed.model,
++            )
++            for req in candidates
++        ]
++        flags = [int(d is not None and d.drop) for d in decisions]
++        flags = all_reduce_flags(
++            flags=flags, group=self.attn_tp_cpu_group, op=torch.distributed.ReduceOp.MAX
++        )
++        flags = all_reduce_flags(
++            flags=flags, group=self.attn_cp_cpu_group, op=torch.distributed.ReduceOp.MAX
++        )
++        parallel = get_parallel()
++        for req, decision, flag in zip(candidates, decisions, flags):
++            if (
++                decision is not None
++                and parallel.attn_tp_rank == 0
++                and parallel.attn_cp_rank == 0
++                and shed.log_once.should_log(req.rid, "pq", bool(flag))
++            ):
++                logger.info(
++                    ds.log_line(
++                        rid=req.rid,
++                        site="pq",
++                        mode=req.deadline_shed,
++                        now=now,
++                        n=len(req.origin_input_ids),
++                        b=b,
++                        b_age=b_age,
++                        d=ds.Decision(bool(flag), decision.t_hat, decision.step),
++                        deadline=req.deadline,
++                    )
++                )
++            if not flag:
++                continue
++            message = ds.drop_message("pq", req.deadline_shed)
++            req.disagg_kv_sender.kv_mgr.conclude_failure(
++                bootstrap_room=req.bootstrap_room, failure_reason=message
++            )
++            self.release_prefill_sender(req, abort_sender=True)
++            reason = FINISH_ABORT(message, ds.DROP_STATUS)
++            self.request_retirer.abort(
++                req, reason=reason, finished_reason=reason.to_json(), checkpoint=False
++            )
++            shed.num_drops += 1
++
+     def has_bootstrapped_parked_chunk(self: Scheduler) -> bool:
+         """A bootstrapped request between two chunks that got no chunk in the
+         last admission pass: its extend_end stays at prefix_len."""
+@@ -870,6 +952,7 @@ class SchedulerDisaggregationPrefillMixin:
+         running_batch.batch_is_full = False
+ 
+         self.resolve_waiting_queue_bootstrap()
++        self.shed_prefill_queue()
+ 
+         # Skip repeated chunk processing while polling a pending batch.
+         if last_batch is None or not last_batch.prefill_chunk_processed:
