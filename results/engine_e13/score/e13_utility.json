@@ -1,0 +1,2598 @@
+{
+ "label": "hardware",
+ "runs": {
+  "e0_capdrop": {
+   "V_k1": 0.6114235153141085,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 59
+   },
+   "scored": 228
+  },
+  "e0_cascade": {
+   "V_k1": 0.5608120081231386,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 228
+  },
+  "e0_demote": {
+   "V_k1": 0.0821447344270845,
+   "failures": {
+    "client_close": 14,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 228
+  },
+  "e0_fifo": {
+   "V_k1": 0.49771089842688415,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 228
+  },
+  "e0_hf": {
+   "V_k1": 0.4832066971382346,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 228
+  },
+  "e0_niyama": {
+   "V_k1": 0.49181140353277014,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 228
+  },
+  "e0_srpt_cap": {
+   "V_k1": 0.4004384607942967,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 19,
+    "module_drop": 0
+   },
+   "scored": 228
+  },
+  "e10_capdrop": {
+   "V_k1": 0.7237160088259764,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 35
+   },
+   "scored": 209
+  },
+  "e10_cascade": {
+   "V_k1": 0.7308212506121228,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 209
+  },
+  "e10_demote": {
+   "V_k1": 0.7217003466997252,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 209
+  },
+  "e10_fifo": {
+   "V_k1": 0.7173425999722914,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 209
+  },
+  "e10_hf": {
+   "V_k1": 0.7183716227417961,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 209
+  },
+  "e10_niyama": {
+   "V_k1": 0.6979485761938404,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 209
+  },
+  "e10_srpt_cap": {
+   "V_k1": 0.731502549644793,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 209
+  },
+  "e11_capdrop": {
+   "V_k1": 0.6896457761296801,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 35
+   },
+   "scored": 192
+  },
+  "e11_cascade": {
+   "V_k1": 0.694494203745669,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 192
+  },
+  "e11_demote": {
+   "V_k1": 0.6784552861406127,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 192
+  },
+  "e11_fifo": {
+   "V_k1": 0.6060779669356646,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 192
+  },
+  "e11_hf": {
+   "V_k1": 0.5853663189715557,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 192
+  },
+  "e11_niyama": {
+   "V_k1": 0.6833790013838866,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 192
+  },
+  "e11_srpt_cap": {
+   "V_k1": 0.6862160398184632,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 192
+  },
+  "e12_capdrop": {
+   "V_k1": 0.7064978076981479,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 31
+   },
+   "scored": 202
+  },
+  "e12_cascade": {
+   "V_k1": 0.6771387016270187,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 202
+  },
+  "e12_demote": {
+   "V_k1": 0.6245626790581834,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 202
+  },
+  "e12_fifo": {
+   "V_k1": 0.625114616443619,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 202
+  },
+  "e12_hf": {
+   "V_k1": 0.6490951420701466,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 202
+  },
+  "e12_niyama": {
+   "V_k1": 0.6590818397374832,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 202
+  },
+  "e12_srpt_cap": {
+   "V_k1": 0.6166700333808687,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 202
+  },
+  "e13_capdrop": {
+   "V_k1": 0.6695312389769853,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 44
+   },
+   "scored": 202
+  },
+  "e13_cascade": {
+   "V_k1": 0.4626542752260568,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 202
+  },
+  "e13_demote": {
+   "V_k1": 0.41423028568768067,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 202
+  },
+  "e13_fifo": {
+   "V_k1": 0.40968556944993245,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 202
+  },
+  "e13_hf": {
+   "V_k1": 0.41619124966015786,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 202
+  },
+  "e13_niyama": {
+   "V_k1": 0.42133309508682154,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 202
+  },
+  "e13_srpt_cap": {
+   "V_k1": 0.4154095143634825,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 202
+  },
+  "e14_capdrop": {
+   "V_k1": 0.7009212571585192,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 33
+   },
+   "scored": 177
+  },
+  "e14_cascade": {
+   "V_k1": 0.6005891337209581,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 17,
+    "module_drop": 0
+   },
+   "scored": 177
+  },
+  "e14_demote": {
+   "V_k1": 0.6139340103301957,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 177
+  },
+  "e14_fifo": {
+   "V_k1": 0.5912327428740646,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 177
+  },
+  "e14_hf": {
+   "V_k1": 0.6104954424855652,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 177
+  },
+  "e14_niyama": {
+   "V_k1": 0.636932238106397,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 177
+  },
+  "e14_srpt_cap": {
+   "V_k1": 0.6285181816589489,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 177
+  },
+  "e15_capdrop": {
+   "V_k1": 0.7299500993514721,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 35
+   },
+   "scored": 240
+  },
+  "e15_cascade": {
+   "V_k1": 0.6988387209978538,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 240
+  },
+  "e15_demote": {
+   "V_k1": 0.6385193548462513,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 240
+  },
+  "e15_fifo": {
+   "V_k1": 0.6374413209506378,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 240
+  },
+  "e15_hf": {
+   "V_k1": 0.5423428697364366,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 240
+  },
+  "e15_niyama": {
+   "V_k1": 0.6395903697046904,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 240
+  },
+  "e15_srpt_cap": {
+   "V_k1": 0.6420075512074579,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 240
+  },
+  "e16_capdrop": {
+   "V_k1": 0.7564315361483128,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 25
+   },
+   "scored": 186
+  },
+  "e16_cascade": {
+   "V_k1": 0.7725793858270452,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 186
+  },
+  "e16_demote": {
+   "V_k1": 0.7320904509003052,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 186
+  },
+  "e16_fifo": {
+   "V_k1": 0.73866448416558,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 186
+  },
+  "e16_hf": {
+   "V_k1": 0.7294164356204773,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 186
+  },
+  "e16_niyama": {
+   "V_k1": 0.732541033417592,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 186
+  },
+  "e16_srpt_cap": {
+   "V_k1": 0.7236477530688391,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 186
+  },
+  "e17_capdrop": {
+   "V_k1": 0.5961271733970662,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 55
+   },
+   "scored": 216
+  },
+  "e17_cascade": {
+   "V_k1": 0.4196398833947939,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 216
+  },
+  "e17_demote": {
+   "V_k1": 0.3912066047865378,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 216
+  },
+  "e17_fifo": {
+   "V_k1": 0.39631541893750505,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 216
+  },
+  "e17_hf": {
+   "V_k1": 0.4273159033433257,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 216
+  },
+  "e17_niyama": {
+   "V_k1": 0.3909883140197876,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 216
+  },
+  "e17_srpt_cap": {
+   "V_k1": 0.3949397338998687,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 216
+  },
+  "e18_capdrop": {
+   "V_k1": 0.7017276578473702,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 39
+   },
+   "scored": 206
+  },
+  "e18_cascade": {
+   "V_k1": 0.6397100429202781,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 206
+  },
+  "e18_demote": {
+   "V_k1": 0.58982307055171,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 206
+  },
+  "e18_fifo": {
+   "V_k1": 0.6176179513639041,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 206
+  },
+  "e18_hf": {
+   "V_k1": 0.6252186349415302,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 206
+  },
+  "e18_niyama": {
+   "V_k1": 0.6197910565641455,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 206
+  },
+  "e18_srpt_cap": {
+   "V_k1": 0.6400208286196256,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 206
+  },
+  "e19_capdrop": {
+   "V_k1": 0.6365731192913313,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 38
+   },
+   "scored": 190
+  },
+  "e19_cascade": {
+   "V_k1": 0.6557186945317662,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 190
+  },
+  "e19_demote": {
+   "V_k1": 0.597519613291758,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 190
+  },
+  "e19_fifo": {
+   "V_k1": 0.4766694078951958,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 190
+  },
+  "e19_hf": {
+   "V_k1": 0.6280716645247963,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 190
+  },
+  "e19_niyama": {
+   "V_k1": 0.5887107389229603,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 190
+  },
+  "e19_srpt_cap": {
+   "V_k1": 0.6190351921075393,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 190
+  },
+  "e1_capdrop": {
+   "V_k1": 0.7688017888372232,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 20
+   },
+   "scored": 201
+  },
+  "e1_cascade": {
+   "V_k1": 0.7556621320385528,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 201
+  },
+  "e1_demote": {
+   "V_k1": 0.7387695936419153,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 201
+  },
+  "e1_fifo": {
+   "V_k1": 0.6445634157734589,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 201
+  },
+  "e1_hf": {
+   "V_k1": 0.6773654815920855,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 201
+  },
+  "e1_niyama": {
+   "V_k1": 0.7071608106416827,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 201
+  },
+  "e1_srpt_cap": {
+   "V_k1": 0.6935800792857044,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 201
+  },
+  "e20_capdrop": {
+   "V_k1": 0.6099288377752058,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 47
+   },
+   "scored": 210
+  },
+  "e20_cascade": {
+   "V_k1": 0.3531217853161528,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 210
+  },
+  "e20_demote": {
+   "V_k1": 0.1496090922762849,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 210
+  },
+  "e20_fifo": {
+   "V_k1": 0.23303732599408372,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 210
+  },
+  "e20_hf": {
+   "V_k1": 0.05953243519536443,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 35,
+    "module_drop": 0
+   },
+   "scored": 210
+  },
+  "e20_niyama": {
+   "V_k1": 0.021266333590529162,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 210
+  },
+  "e20_srpt_cap": {
+   "V_k1": 0.0023058608349021976,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 13,
+    "module_drop": 0
+   },
+   "scored": 210
+  },
+  "e21_capdrop": {
+   "V_k1": 0.8580559504660833,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 10
+   },
+   "scored": 171
+  },
+  "e21_cascade": {
+   "V_k1": 0.8355359114177676,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 171
+  },
+  "e21_demote": {
+   "V_k1": 0.8460985355853963,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 171
+  },
+  "e21_fifo": {
+   "V_k1": 0.824087630441535,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 171
+  },
+  "e21_hf": {
+   "V_k1": 0.8596527437430841,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 171
+  },
+  "e21_niyama": {
+   "V_k1": 0.8271411970442724,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 171
+  },
+  "e21_srpt_cap": {
+   "V_k1": 0.8593152005773373,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 171
+  },
+  "e22_capdrop": {
+   "V_k1": 0.8485820530719146,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 8
+   },
+   "scored": 173
+  },
+  "e22_cascade": {
+   "V_k1": 0.8618248281383007,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 173
+  },
+  "e22_demote": {
+   "V_k1": 0.8558168883967507,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 173
+  },
+  "e22_fifo": {
+   "V_k1": 0.8628410028343659,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 173
+  },
+  "e22_hf": {
+   "V_k1": 0.8829337405066365,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 173
+  },
+  "e22_niyama": {
+   "V_k1": 0.8571794197685993,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 173
+  },
+  "e22_srpt_cap": {
+   "V_k1": 0.8758627076920932,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 173
+  },
+  "e23_capdrop": {
+   "V_k1": 0.7215903727114295,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 38
+   },
+   "scored": 216
+  },
+  "e23_cascade": {
+   "V_k1": 0.6588362704572762,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 216
+  },
+  "e23_demote": {
+   "V_k1": 0.6686221325817286,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 216
+  },
+  "e23_fifo": {
+   "V_k1": 0.6375285043564903,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 216
+  },
+  "e23_hf": {
+   "V_k1": 0.6477527100422976,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 216
+  },
+  "e23_niyama": {
+   "V_k1": 0.6564331214058152,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 216
+  },
+  "e23_srpt_cap": {
+   "V_k1": 0.6339240729545202,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 216
+  },
+  "e24_capdrop": {
+   "V_k1": 0.6511691691663208,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 47
+   },
+   "scored": 245
+  },
+  "e24_cascade": {
+   "V_k1": 0.6140577352596012,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 245
+  },
+  "e24_demote": {
+   "V_k1": 0.6097653622329113,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 245
+  },
+  "e24_fifo": {
+   "V_k1": 0.6535710274067181,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 245
+  },
+  "e24_hf": {
+   "V_k1": 0.6063109134644437,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 245
+  },
+  "e24_niyama": {
+   "V_k1": 0.5749100795286756,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 245
+  },
+  "e24_srpt_cap": {
+   "V_k1": 0.6411139453778021,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 245
+  },
+  "e25_capdrop": {
+   "V_k1": 0.6609457309814155,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 48
+   },
+   "scored": 226
+  },
+  "e25_cascade": {
+   "V_k1": 0.6291115082735966,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 226
+  },
+  "e25_demote": {
+   "V_k1": 0.6222769401975465,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 226
+  },
+  "e25_fifo": {
+   "V_k1": 0.5979394444555217,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 226
+  },
+  "e25_hf": {
+   "V_k1": 0.5972491708620133,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 226
+  },
+  "e25_niyama": {
+   "V_k1": 0.6217800224947769,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 226
+  },
+  "e25_srpt_cap": {
+   "V_k1": 0.6423135145574149,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 226
+  },
+  "e26_capdrop": {
+   "V_k1": 0.5971615772043617,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 53
+   },
+   "scored": 211
+  },
+  "e26_cascade": {
+   "V_k1": 0.49142862956441363,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 211
+  },
+  "e26_demote": {
+   "V_k1": 0.4070618406559021,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 211
+  },
+  "e26_fifo": {
+   "V_k1": 0.3129382444581055,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 211
+  },
+  "e26_hf": {
+   "V_k1": 0.511469453697011,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 211
+  },
+  "e26_niyama": {
+   "V_k1": 0.48469547094335824,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 211
+  },
+  "e26_srpt_cap": {
+   "V_k1": 0.4507177200427732,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 211
+  },
+  "e27_capdrop": {
+   "V_k1": 0.6991428082178158,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 27
+   },
+   "scored": 179
+  },
+  "e27_cascade": {
+   "V_k1": 0.7019379200744937,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 179
+  },
+  "e27_demote": {
+   "V_k1": 0.6871836749823623,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 179
+  },
+  "e27_fifo": {
+   "V_k1": 0.6204034203648163,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 179
+  },
+  "e27_hf": {
+   "V_k1": 0.6910505644334183,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 179
+  },
+  "e27_niyama": {
+   "V_k1": 0.6709207500281896,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 179
+  },
+  "e27_srpt_cap": {
+   "V_k1": 0.7017624727226199,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 179
+  },
+  "e28_capdrop": {
+   "V_k1": 0.5877973957351117,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 62
+   },
+   "scored": 235
+  },
+  "e28_cascade": {
+   "V_k1": 0.2243342034863699,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 2,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 235
+  },
+  "e28_demote": {
+   "V_k1": 0.13077922270213732,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 235
+  },
+  "e28_fifo": {
+   "V_k1": 0.059281914089038316,
+   "failures": {
+    "client_close": 19,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 235
+  },
+  "e28_hf": {
+   "V_k1": 0.05800417308043375,
+   "failures": {
+    "client_close": 8,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 235
+  },
+  "e28_niyama": {
+   "V_k1": 0.08330755324314507,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 235
+  },
+  "e28_srpt_cap": {
+   "V_k1": 0.2250424255853264,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 47,
+    "module_drop": 0
+   },
+   "scored": 235
+  },
+  "e29_capdrop": {
+   "V_k1": 0.7094362098209654,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 42
+   },
+   "scored": 228
+  },
+  "e29_cascade": {
+   "V_k1": 0.6014597799072705,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 228
+  },
+  "e29_demote": {
+   "V_k1": 0.5273100499292268,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 228
+  },
+  "e29_fifo": {
+   "V_k1": 0.5221992160622903,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 228
+  },
+  "e29_hf": {
+   "V_k1": 0.5175906474666322,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 228
+  },
+  "e29_niyama": {
+   "V_k1": 0.6206080775325001,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 228
+  },
+  "e29_srpt_cap": {
+   "V_k1": 0.5382579028414842,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 228
+  },
+  "e2_capdrop": {
+   "V_k1": 0.6421451653206816,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 46
+   },
+   "scored": 199
+  },
+  "e2_cascade": {
+   "V_k1": 0.49316455761722816,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 199
+  },
+  "e2_demote": {
+   "V_k1": 0.4892290719342922,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 199
+  },
+  "e2_fifo": {
+   "V_k1": 0.2899370291944024,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 199
+  },
+  "e2_hf": {
+   "V_k1": 0.6324467086842783,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 199
+  },
+  "e2_niyama": {
+   "V_k1": 0.3535364372402557,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 199
+  },
+  "e2_srpt_cap": {
+   "V_k1": 0.1920283147583509,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 199
+  },
+  "e30_capdrop": {
+   "V_k1": 0.7781511559132922,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 25
+   },
+   "scored": 218
+  },
+  "e30_cascade": {
+   "V_k1": 0.7945247478539044,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 218
+  },
+  "e30_demote": {
+   "V_k1": 0.7925671914083494,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 218
+  },
+  "e30_fifo": {
+   "V_k1": 0.7802883103053815,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 218
+  },
+  "e30_hf": {
+   "V_k1": 0.8136597082261459,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 218
+  },
+  "e30_niyama": {
+   "V_k1": 0.7892704029197269,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 218
+  },
+  "e30_srpt_cap": {
+   "V_k1": 0.8178879106469413,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 218
+  },
+  "e31_capdrop": {
+   "V_k1": 0.6182287560286797,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 58
+   },
+   "scored": 219
+  },
+  "e31_cascade": {
+   "V_k1": 0.6170334567119993,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 219
+  },
+  "e31_demote": {
+   "V_k1": 0.5597466485495967,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 219
+  },
+  "e31_fifo": {
+   "V_k1": 0.44030496182014334,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 219
+  },
+  "e31_hf": {
+   "V_k1": 0.5679458686952406,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 219
+  },
+  "e31_niyama": {
+   "V_k1": 0.42465395286258545,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 219
+  },
+  "e31_srpt_cap": {
+   "V_k1": 0.5345297603205068,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 219
+  },
+  "e32_capdrop": {
+   "V_k1": 0.7387163283531272,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 27
+   },
+   "scored": 207
+  },
+  "e32_cascade": {
+   "V_k1": 0.7494764243118811,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 207
+  },
+  "e32_demote": {
+   "V_k1": 0.7630578979108709,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 207
+  },
+  "e32_fifo": {
+   "V_k1": 0.7074830717584373,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 207
+  },
+  "e32_hf": {
+   "V_k1": 0.7279396866466027,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 207
+  },
+  "e32_niyama": {
+   "V_k1": 0.7465120862804288,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 207
+  },
+  "e32_srpt_cap": {
+   "V_k1": 0.7507965689277625,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 207
+  },
+  "e33_capdrop": {
+   "V_k1": 0.5345098476331576,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 76
+   },
+   "scored": 213
+  },
+  "e33_cascade": {
+   "V_k1": 0.3039944631095029,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 213
+  },
+  "e33_demote": {
+   "V_k1": 0.051207566801206694,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 31,
+    "module_drop": 0
+   },
+   "scored": 213
+  },
+  "e33_fifo": {
+   "V_k1": 0.008613455105395037,
+   "failures": {
+    "client_close": 24,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 213
+  },
+  "e33_hf": {
+   "V_k1": 0.3352265918967618,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 213
+  },
+  "e33_niyama": {
+   "V_k1": 0.035291228002870344,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 11,
+    "module_drop": 0
+   },
+   "scored": 213
+  },
+  "e33_srpt_cap": {
+   "V_k1": 0.005781728934044,
+   "failures": {
+    "client_close": 26,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 213
+  },
+  "e34_capdrop": {
+   "V_k1": 0.7519681857097773,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 25
+   },
+   "scored": 212
+  },
+  "e34_cascade": {
+   "V_k1": 0.7564382454260932,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 212
+  },
+  "e34_demote": {
+   "V_k1": 0.760116186509882,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 212
+  },
+  "e34_fifo": {
+   "V_k1": 0.7514789553128117,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 212
+  },
+  "e34_hf": {
+   "V_k1": 0.7222689042565748,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 212
+  },
+  "e34_niyama": {
+   "V_k1": 0.7319645926323604,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 212
+  },
+  "e34_srpt_cap": {
+   "V_k1": 0.7410989907296831,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 212
+  },
+  "e35_capdrop": {
+   "V_k1": 0.7441369794434425,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 27
+   },
+   "scored": 195
+  },
+  "e35_cascade": {
+   "V_k1": 0.7498864271005747,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 195
+  },
+  "e35_demote": {
+   "V_k1": 0.7217399420950489,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 195
+  },
+  "e35_fifo": {
+   "V_k1": 0.6747475601200076,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 195
+  },
+  "e35_hf": {
+   "V_k1": 0.6539005082441176,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 195
+  },
+  "e35_niyama": {
+   "V_k1": 0.7206696714208367,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 195
+  },
+  "e35_srpt_cap": {
+   "V_k1": 0.73506553068834,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 195
+  },
+  "e3_capdrop": {
+   "V_k1": 0.6649897646909414,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 45
+   },
+   "scored": 193
+  },
+  "e3_cascade": {
+   "V_k1": 0.6540636022563823,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 193
+  },
+  "e3_demote": {
+   "V_k1": 0.630266567508345,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 193
+  },
+  "e3_fifo": {
+   "V_k1": 0.6167238309379982,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 193
+  },
+  "e3_hf": {
+   "V_k1": 0.6318659457367882,
+   "failures": {
+    "client_close": 3,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 193
+  },
+  "e3_niyama": {
+   "V_k1": 0.6268898567776863,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 193
+  },
+  "e3_srpt_cap": {
+   "V_k1": 0.6453044161492071,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 193
+  },
+  "e4_capdrop": {
+   "V_k1": 0.7430944646648519,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 27
+   },
+   "scored": 156
+  },
+  "e4_cascade": {
+   "V_k1": 0.7548608169764187,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 156
+  },
+  "e4_demote": {
+   "V_k1": 0.7513344640904682,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 156
+  },
+  "e4_fifo": {
+   "V_k1": 0.7355984136683409,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 156
+  },
+  "e4_hf": {
+   "V_k1": 0.7587923192329807,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 156
+  },
+  "e4_niyama": {
+   "V_k1": 0.7417025954832066,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 156
+  },
+  "e4_srpt_cap": {
+   "V_k1": 0.7727323617127314,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 156
+  },
+  "e5_capdrop": {
+   "V_k1": 0.7187998643233263,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 30
+   },
+   "scored": 171
+  },
+  "e5_cascade": {
+   "V_k1": 0.5286059298013902,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 171
+  },
+  "e5_demote": {
+   "V_k1": 0.5269292291677564,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 171
+  },
+  "e5_fifo": {
+   "V_k1": 0.5283212762954115,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 171
+  },
+  "e5_hf": {
+   "V_k1": 0.17703324118168987,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 171
+  },
+  "e5_niyama": {
+   "V_k1": 0.5133960649959552,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 171
+  },
+  "e5_srpt_cap": {
+   "V_k1": 0.48718539911582703,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 171
+  },
+  "e6_capdrop": {
+   "V_k1": 0.5270441938397251,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 58
+   },
+   "scored": 193
+  },
+  "e6_cascade": {
+   "V_k1": 0.37640635635746583,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 193
+  },
+  "e6_demote": {
+   "V_k1": 0.37492858378315924,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 193
+  },
+  "e6_fifo": {
+   "V_k1": 0.2577110943561651,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 193
+  },
+  "e6_hf": {
+   "V_k1": 0.5178387652545808,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 193
+  },
+  "e6_niyama": {
+   "V_k1": 0.3393285069632609,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 193
+  },
+  "e6_srpt_cap": {
+   "V_k1": 0.29323595013221504,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 193
+  },
+  "e7_capdrop": {
+   "V_k1": 0.7989405866451879,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 12
+   },
+   "scored": 164
+  },
+  "e7_cascade": {
+   "V_k1": 0.7987729596799248,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 164
+  },
+  "e7_demote": {
+   "V_k1": 0.7785430911811136,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 164
+  },
+  "e7_fifo": {
+   "V_k1": 0.773927374974908,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 164
+  },
+  "e7_hf": {
+   "V_k1": 0.7650498064161158,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 164
+  },
+  "e7_niyama": {
+   "V_k1": 0.7650620057411613,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 164
+  },
+  "e7_srpt_cap": {
+   "V_k1": 0.781056052114219,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 164
+  },
+  "e8_capdrop": {
+   "V_k1": 0.7971799845859994,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 17
+   },
+   "scored": 174
+  },
+  "e8_cascade": {
+   "V_k1": 0.8040714922503285,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 174
+  },
+  "e8_demote": {
+   "V_k1": 0.8016648994475041,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 174
+  },
+  "e8_fifo": {
+   "V_k1": 0.7873204578546891,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 174
+  },
+  "e8_hf": {
+   "V_k1": 0.8053235995673024,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 174
+  },
+  "e8_niyama": {
+   "V_k1": 0.8008849373655578,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 174
+  },
+  "e8_srpt_cap": {
+   "V_k1": 0.8146387126008825,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 174
+  },
+  "e9_capdrop": {
+   "V_k1": 0.5855751051958191,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 66
+   },
+   "scored": 214
+  },
+  "e9_cascade": {
+   "V_k1": 0.21879129910692777,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 214
+  },
+  "e9_demote": {
+   "V_k1": 0.27909671012475423,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 39,
+    "module_drop": 0
+   },
+   "scored": 214
+  },
+  "e9_fifo": {
+   "V_k1": 0.20565486460439536,
+   "failures": {
+    "client_close": 15,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 214
+  },
+  "e9_hf": {
+   "V_k1": 0.2054449069433371,
+   "failures": {
+    "client_close": 17,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 214
+  },
+  "e9_niyama": {
+   "V_k1": 0.22525947200956983,
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 21,
+    "module_drop": 0
+   },
+   "scored": 214
+  },
+  "e9_srpt_cap": {
+   "V_k1": 0.205765823943318,
+   "failures": {
+    "client_close": 9,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "scored": 214
+  }
+ },
+ "scorer_per_arm": {
+  "capdrop": {
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 1370
+   },
+   "mean_V_k1": 0.691073262957634,
+   "scored": 7271
+  },
+  "cascade": {
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 2,
+    "engine_error": 17,
+    "module_drop": 0
+   },
+   "mean_V_k1": 0.617788827311681,
+   "scored": 7271
+  },
+  "demote": {
+   "failures": {
+    "client_close": 14,
+    "client_timeout": 0,
+    "engine_error": 70,
+    "module_drop": 0
+   },
+   "mean_V_k1": 0.5724418839004043,
+   "scored": 7271
+  },
+  "fifo": {
+   "failures": {
+    "client_close": 58,
+    "client_timeout": 0,
+    "engine_error": 0,
+    "module_drop": 0
+   },
+   "mean_V_k1": 0.5511215216655608,
+   "scored": 7271
+  },
+  "hf": {
+   "failures": {
+    "client_close": 28,
+    "client_timeout": 0,
+    "engine_error": 35,
+    "module_drop": 0
+   },
+   "mean_V_k1": 0.5788539048972211,
+   "scored": 7271
+  },
+  "niyama": {
+   "failures": {
+    "client_close": 0,
+    "client_timeout": 0,
+    "engine_error": 32,
+    "module_drop": 0
+   },
+   "mean_V_k1": 0.5694981198218717,
+   "scored": 7271
+  },
+  "srpt_cap": {
+   "failures": {
+    "client_close": 35,
+    "client_timeout": 0,
+    "engine_error": 79,
+    "module_drop": 0
+   },
+   "mean_V_k1": 0.5705474794947275,
+   "scored": 7271
+  }
+ },
+ "trimmed_from_sha256": "058d9de8fae359fb95dee72063cb87b08a0a41b9e73c9d956f7fff50912d3975"
+}

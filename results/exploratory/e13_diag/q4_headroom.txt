@@ -1,0 +1,9 @@
+all36: mean V best-of-six never-drop 0.635, cascade 0.618, capdrop 0.691
+congested8: mean V best-of-six never-drop 0.404, cascade 0.357, capdrop 0.594
+fifo      congested8: share of total lateness (late served requests) spent before prefill entry 0.56
+demote    congested8: share of total lateness (late served requests) spent before prefill entry 0.50
+cascade   congested8: share of total lateness (late served requests) spent before prefill entry 0.51
+srpt_cap  congested8: share of total lateness (late served requests) spent before prefill entry 0.59
+hf        congested8: share of total lateness (late served requests) spent before prefill entry 0.66
+niyama    congested8: share of total lateness (late served requests) spent before prefill entry 0.54
+capdrop   congested8: share of total lateness (late served requests) spent before prefill entry 0.31
