@@ -46,7 +46,7 @@ configs/report_sim.yaml  the simulator configuration behind the report's simulat
 results/                 small derived data: trace slices, scored summaries of the GPU runs, the reference
                          simulator run (results/README.md lists every file)
 traces/                  download (pinned, SHA-256 checked) and normalization of the Mooncake traces
-scripts/                 check_numbers.py (make check), stage_patches.sh, trim_scores.py
+scripts/                 check_numbers.py (make check), stage_patches.sh, trim_scores.py, trim_scores_final.py
 tests/                   unit tests (pytest), no GPU and no network needed
 ```
 
@@ -92,6 +92,7 @@ Optional, with network access:
 |---|---|---|---|
 | 8 | `make traces` | a few seconds on a fast link (about 10 MB) | Downloads the Mooncake conversation and tool-agent traces at the pinned commit, checks their SHA-256 (`ok` per file) and writes `traces/processed/*.parquet`. |
 | 9 | `make slices-check` | about 10 s | Re-cuts the 10 conversation-trace windows the simulator and the A100 runs use; prints `same c0.1_w0` to `same c0.1_w9`. |
+| 10 | `make traces-azure` | seconds (about 0.7 MB) | Downloads the Azure LLM inference 2023 conversation trace at the pinned commit (`ok` if its SHA-256 matches) and writes `traces/processed/azure2023_conv.parquet`. `make check` then also recomputes the Azure class cut-offs. |
 
 `make all` runs steps 1 to 6 (with `sim-small` in place of `sim`). There is no `make report`: the submitted PDF is the report, and its source is not in this repository. `make check` reads the newest
 `results/report_sim/<time>/cells.csv` when `make sim` has run, compares it cell by cell with the shipped reference
@@ -112,6 +113,17 @@ submitted PDF. `make check` recomputes or reads every number below that has a fi
 | 99 of 143 against 154 of 1,008 | Sec. 6.1, Fig. 9 | hardware, A100, analysis after the runs | `results/exploratory/e9_mech/e9_mech.json` | `make check`; `analysis/report/fig_mech.py` |
 | FIFO 58.6% and 75%; utilities 0.764, 0.860, 0.883, 0.912, 0.914; 3.5% and 3.7%; 20.1% and 9.4%; within 1%; 140.7 to 31.5 s; 82.1 to 25.4 s; 50.5 s; 0.8 s; 1.9%; 0.9%; 4.5x; 1.44x | Sec. 6.2, Figs. 10, 11 | simulation | `results/report_sim/reference/cells.csv` | `make sim`, `make check` |
 | 31 of 36; median ratio 0.62 over 30; 5 and 1 failures | Sec. 6.3, Fig. 12 | hardware, A30, exploratory | `results/engine_e13/score/e13.json` | `make check`; `report/final/build/make_tail_data.py` |
+| Demotion utility +1.8%, 1.018 [1.003, 1.033]; abort 13.7% more deadlines and 7.1% less utility over 14 windows, 1.137 [1.098, 1.179] and 0.929 [0.903, 0.955] | Sec. 6.1, App. A | hardware, A100, re-scored after the runs | `results/exploratory/e9_decay/e9_decay.json` (per-window mean utility at k = 0 and 1) | `make check` |
+| A30 utilities 0.618 (least-late-first), 0.579, 0.572, 0.571, 0.569, 0.551; capped drop 0.691 with 18.8% failed | Sec. 6.3, Sec. 7 | hardware, A30 (capped drop exploratory) | `results/engine_e13/score/e13_utility.json` (per window and order) | `make check` |
+| 50 to 66% of lateness before prefill (range over the six orders that keep every request, 8 congested windows) | Sec. 6.3 | hardware, A30, exploratory (windows used for development) | `results/exploratory/e13_diag/q4_headroom.txt` | `make check`; `analysis/exploratory/e13_diag/q4_headroom.py` on the raw runs |
+| Azure: 93 windows; srpt-cap's p99 lateness lower in 56, higher in 19 (18 tied); failures in 17 windows against 3; FIFO's tail lower than srpt-cap's | Sec. 6.3 | hardware, A30, Azure 2023 conversation trace | `results/engine_e14/score/e14.json` | `make check`; `proto/engine_shed/e14_score.py` on the raw runs |
+| Azure class cut-offs 1,314 and 4,090 tokens (budgets stay 2, 6 and 10 s); not stated in the report | Sec. 6.3 | trace arithmetic | the trace (`make traces-azure`) | `make check` (after `make traces-azure`); `proto/engine_shed/e14_plan.py` |
+| Azure utility cost of srpt-cap against least-late-first, 14.6% (ratio 0.854 [0.776, 0.937]); not stated in the report | Sec. 6.3 | hardware, A30 | `results/engine_e14/score/e14.json` | `make check` prints it |
+
+The summaries in the last rows come from the full scorer outputs through `scripts/trim_scores_final.py`, which
+records each input's sha256. `e14_score.py`, `e14_plan.py` and `analysis/exploratory/e13_diag/` are shipped with host
+names replaced (host1 to host3) and, for the diagnosis scripts, the input path made a setting (`E13_RUNS`); the
+computation is unchanged. The Azure run script itself is not shipped.
 
 Lab-only, not shipped (the data or script is not in this repository, so `make check` lists them as not checked):
 
@@ -119,10 +131,6 @@ Lab-only, not shipped (the data or script is not in this repository, so `make ch
 |---|---|---|
 | 84% of the interval the worker sent other requests' data | Sec. 2 | A one-off analysis of the stock run's per-chunk log; the script was not kept. `buckets_diag.txt` reports 0.89 for a different window: its interval ends at the start of the request's last chunk, while the report's 84% runs from the request's own prefill end to its final KV arrival. |
 | 66% against 10% for misses of at most 1 s | App. A | A stratified count over the raw A100 logs. |
-| A30 utilities 0.618, 0.579, 0.572, 0.571, 0.569, 0.551; capped drop 0.691 with 18.8% failed | Sec. 6.3, Sec. 7 | The full A30 scorer output is not shipped. |
-| Abort 13.7% more deadlines, 7.1% less utility, 1.137 [1.098, 1.179], 0.929 [0.903, 0.955]; demotion utility +1.8%, 1.018 [1.003, 1.033] | Sec. 6.1, App. A | Needs the raw A100 logs. |
-| 50 to 66% of lateness before prefill | Sec. 6.3 | An exploratory analysis of the raw A30 logs. |
-| Azure: 93 windows, 56 lower and 19 higher, 17 against 3 failure windows, FIFO lower than SRPT-Cap | Sec. 6.3 | The Azure run scorer output is not shipped. |
 
 ### Run names
 
@@ -136,6 +144,7 @@ Lab-only, not shipped (the data or script is not in this repository, so `make ch
 | hot-first; hot-first without the cap | `hf` (module order `hot_first`); `hf_nocap` |
 | A100 runs (stock diagnosis; SRPT and EDF; demotion) | `engine_e0`; `engine_e5/v3` and `e5_*`; `e9s` and `e9_*` |
 | A30 runs | `engine_e13` and `e13_*` |
+| A30 runs on the Azure trace | `engine_e14` and `e14_*` |
 
 ## GPU reproduction
 
@@ -309,7 +318,7 @@ make figures check
   exact send rate.
 - The A30 tail comparison was chosen after the runs. The dead-work analysis is an association, measured after the
   runs.
-- Some numbers are lab-only (listed above). The raw GPU logs are not in this repository.
+- Two numbers are lab-only (listed above). The raw GPU logs are not in this repository.
 - The GPU steps are assembled from the scripts and settings the runs recorded. We have not re-run them from this
   repository on a fresh GPU host.
 
@@ -320,6 +329,7 @@ make figures check
 | SGLang | `1b38828feaae401bf1efeca6bf920cb609b7d009` (github.com/sgl-project/sglang) |
 | Mooncake transfer engine | `mooncake-transfer-engine-cuda13==0.3.14` (PyPI) |
 | Traces | Mooncake FAST'25 release, `kvcache-ai/Mooncake` commit `5474d9b2374ffb1092c6ba5a9bd6bb4865d0ac1f`: `FAST25-release/traces/conversation_trace.jsonl` (sha256 `b8cbb061...`) and `toolagent_trace.jsonl` (sha256 `48a2db1a...`); `traces/SHA256SUMS` holds the full hashes. Apache-2.0. |
+| Azure trace | `Azure/AzurePublicDataset` commit `215becdacba1ce682c7368642ce97d5a332de7a6`: `data/AzureLLMInferenceTrace_conv.csv` (sha256 `2f1e5b66...`, full hash in `traces/SHA256SUMS`). CC-BY-4.0. |
 | Models | `Qwen/Qwen2.5-7B-Instruct`, `Qwen/Qwen2.5-3B-Instruct` (Hugging Face) |
 | Python packages (CPU) | `uv.lock`, `requirements.txt` |
 | Python packages (GPU) | `proto/engine_shed/gpu_constraints.txt` |

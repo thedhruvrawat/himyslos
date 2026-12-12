@@ -203,6 +203,82 @@ def part_c():
 
 
 
+def part_d():
+    print("D. Recomputed from the summaries behind Sections 6.1 (utility), 6.3 and 7 (scripts/trim_scores_final.py)")
+    u = json.loads((ROOT / "results/engine_e13/score/e13_utility.json").read_text())["runs"]
+
+    def mean_u(arm):
+        return statistics.mean(u[f"e{w}_{arm}"]["V_k1"] for w in range(36))
+    got = tuple(round(mean_u(a), 3) for a in ("cascade", "hf", "demote", "srpt_cap", "niyama", "fifo"))
+    check("A30: mean utility over 36 windows (least-late, hot-first, demotion, srpt-cap, Niyama, FIFO)", got,
+          (0.618, 0.579, 0.572, 0.571, 0.569, 0.551), "retained requests (0.618)")
+    check("A30: the same, as listed in the text", got[1:],
+          (0.579, 0.572, 0.571, 0.569, 0.551),
+          "Hot-First scored 0.579, demotion 0.572, SRPT-Cap 0.571, the Niyama rule 0.569, and FIFO 0.551")
+    cd = [u[f"e{w}_capdrop"] for w in range(36)]
+    check("A30: capped drop, mean utility and failed share (%)",
+          (round(mean_u("capdrop"), 3), round(100 * sum(sum(r["failures"].values()) for r in cd)
+                                               / sum(r["scored"] for r in cd), 1)),
+          (0.691, 18.8), "mean utility of 0.691 while 18.8% of requests failed")
+
+    e = json.loads((ROOT / "results/engine_e14/score/e14.json").read_text())
+    t1, ff = e["primary"]["T1_sign"], e["primary"]["F_fail_windows"]
+    check("Azure: windows", len(e["primary"]["windows"]), 93, "We tested this observation on 93 windows")
+    check("Azure: srpt-cap p99 lower, higher (windows)", (t1["wins"], t1["losses"]), (56, 19),
+          "lateness in 56 windows and higher lateness in 19")
+    check("Azure: failure windows, srpt-cap and least-late-first",
+          (ff["both"] + ff["only_a"], ff["both"] + ff["only_b"]), (17, 3),
+          "17 windows contained failures under SRPT-Cap, compared with three under least-late-first")
+    r = e["reference"]["srpt_cap/fifo"]["T1_sign"]
+    check("Azure: FIFO's p99 lower than srpt-cap's in more windows than not (FIFO lower, srpt-cap lower)",
+          r["losses"] > r["wins"], True, "Across all 93 windows, FIFO also had lower tail lateness than SRPT-Cap")
+    print(f"  info Azure: srpt-cap / least-late-first utility ratio {e['primary']['V1_ratio']['gm']:.3f}, a cost of "
+          f"{100 * (1 - e['primary']['V1_ratio']['gm']):.1f}% (in the scorer's headline, not in the report)")
+
+    pq = ROOT / "traces/processed/azure2023_conv.parquet"
+    if pq.exists():  # after `make traces-azure`
+        sys.path.insert(0, str(ROOT / "sim"))
+        import e14_plan  # noqa: PLC0415
+        import pandas as pd  # noqa: PLC0415
+        cuts = e14_plan.cut_points(pd.read_parquet(pq, columns=["input_tokens"])["input_tokens"].to_numpy())
+        ok = cuts == (1314, 4090)
+        if not ok:
+            FAILS.append("Azure class cut-offs")
+        print(f"  {'ok  ' if ok else 'FAIL'} Azure class cut-offs (tokens; used to cut the Azure windows, not in "
+              f"the report): recomputed {cuts}, expected (1314, 4090)")
+    else:
+        print("  skip Azure class cut-offs 1,314 and 4,090 tokens: run `make traces-azure` first")
+
+    q4 = (ROOT / "results/exploratory/e13_diag/q4_headroom.txt").read_text()
+    sh = {m.group(1): float(m.group(2)) for m in re.finditer(r"^(\w+)\s+congested8: .* entry ([\d.]+)$", q4, re.M)}
+    never_drop = [sh[a] for a in ("fifo", "demote", "cascade", "srpt_cap", "hf", "niyama")]
+    check("A30 (exploratory): share of lateness before prefill, congested windows, range over never-drop orders (%)",
+          (round(100 * min(never_drop)), round(100 * max(never_drop))), (50, 66),
+          "50–66% of lateness accrued before prefill began")
+
+    d = json.loads((ROOT / "results/exploratory/e9_decay/e9_decay.json").read_text())
+    runs = d["runs"]
+
+    def contrast(a, k):
+        ws = [w for w in d["windows"] if not runs[f"{w}_{a}"]["refused"] and not runs[f"{w}_fifo"]["refused"]]
+        x = [math.log(runs[f"{w}_{a}"][k] / runs[f"{w}_fifo"][k]) for w in ws]
+        lo, hi = S.signflip_ci(x)
+        return round(math.exp(sum(x) / len(x)), 3), round(lo, 3), round(hi, 3), len(x)
+    ab0, ab1 = contrast("fifo_late", "V_k0"), contrast("fifo_late", "V_k1")
+    check("A100: abort / FIFO, deadlines met (gm, CI, windows)", ab0, (1.137, 1.098, 1.179, 14),
+          "line ratio of 1.137 ([1.098, 1.179])")
+    check("A100: abort / FIFO, utility", ab1[:3], (0.929, 0.903, 0.955),
+          "a utility ratio of 0.929 ([0.903, 0.955])")
+    check("A100: abort, more deadlines (%), less utility (%), windows",
+          (round(100 * (ab0[0] - 1), 1), round(100 * (1 - ab1[0]), 1), ab0[3]), (13.7, 7.1, 14),
+          "In a separate 14-window comparison, aborting overdue transfers met 13.7% more deadlines than FIFO but "
+          "reduced utility by 7.1%")
+    check("A100: demotion / FIFO, utility (gm, CI, windows)", contrast("mh_reorder", "V_k1"), (1.018, 1.003, 1.033, 13),
+          "The utility ratio for demotion was 1.018 ([1.003, 1.033])")
+    check("A100: demotion utility +1.8%", round(100 * (contrast("mh_reorder", "V_k1")[0] - 1), 1), 1.8,
+          "Demotion improved mean utility by 1.8% over FIFO")
+
+
 NOT_CHECKED = [
     ("66% against 10% for requests at most 1 s late (Appendix A)",
      "a stratified count over the raw A100 logs; lab-only, not shipped"),
@@ -218,6 +294,7 @@ def main():
     part_a()
     part_b()
     part_c()
+    part_d()
     print("Not checked here (lab-only, not shipped):")
     for claim, how in NOT_CHECKED:
         print(f"  - {claim}: {how}")
