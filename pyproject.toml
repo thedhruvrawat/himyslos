@@ -40,6 +40,7 @@ select = ["E", "F", "W", "I", "B", "UP"]
 "analysis/exploratory/hotfirst_screen.py" = ["UP017", "B023"]
 "analysis/exploratory/e9_mech/e9_mech.py" = ["E501", "B007", "B023", "F841"]
 "analysis/exploratory/e9_decay_rescore.py" = ["E501"]
+"analysis/exploratory/e13_diag/*.py" = ["E501"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["kvsim"]
