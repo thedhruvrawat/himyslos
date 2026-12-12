@@ -5,6 +5,9 @@ An interactive, single-page demo of how the order of the KV send queue changes o
 
 Live page: https://thedhruvrawat.github.io/himyslos/
 
+Blog version of the final paper: https://thedhruvrawat.github.io/himyslos/blog.html (`blog.html`, a condensed
+reading of the paper with its figures redrawn inline; no external fonts or scripts, works offline).
+
 ![Demo screenshot](screenshot.png)
 
 ## What it shows
