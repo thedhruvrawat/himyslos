@@ -29,7 +29,7 @@ pythonpath = ["sim"]
 [tool.ruff]
 line-length = 120
 target-version = "py312"
-# the submitted report and its build scripts are kept byte for byte as submitted
+# the report's figure sources and build scripts are kept as they were used
 extend-exclude = ["report/final"]
 
 [tool.ruff.lint]

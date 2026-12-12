@@ -5,10 +5,10 @@ PY      := .venv/bin/python
 STAGE   := build/stage
 SLICES  := results/engine_e5/v3/slices/v3
 
-.PHONY: help setup test lint traces slices-check sim-small sim figures report check all clean
+.PHONY: help setup test lint traces slices-check sim-small sim figures check all clean
 
 help:
-	@echo "make setup | test | lint | traces | slices-check | sim-small | sim | figures | report | check | all | clean"
+	@echo "make setup | test | lint | traces | slices-check | sim-small | sim | figures | check | all | clean"
 
 ## Python environment with pinned dependencies (uv.lock; requirements.txt holds the same pins for pip).
 setup:
@@ -46,8 +46,9 @@ sim-small:
 sim:
 	$(PY) -I analysis/exploratory/hotfirst_screen.py configs/report_sim.yaml
 
-## Figure data from the shipped summaries, then every report figure as PDF from a staged copy of report/
-## (the committed report/final stays untouched). Output: build/figures/*.pdf. Needs pdflatex (TeX Live).
+## Figure data from the shipped summaries, then the data figures as PDF from a staged copy of report/
+## (the committed report/final stays untouched). These are the figure sources we kept; the submitted PDF's own
+## figure source is not in this repository. Output: build/figures/*.pdf. Needs pdflatex (TeX Live).
 figures:
 	$(PY) -I analysis/report/fig_e9.py
 	$(PY) -I analysis/report/fig_mech.py
@@ -61,24 +62,11 @@ figures:
 	cp $(STAGE)/report/final/figures/*.pdf build/figures/
 	git diff --exit-code -- report/figdata && echo "figure data regenerated unchanged"
 
-## The report PDF from report/final/main.tex, with the figures of `make figures` when present, else the committed
-## ones. Output: build/report/main.pdf. Needs latexmk and the acmart class (TeX Live or Overleaf).
-report:
-	rm -rf build/report
-	mkdir -p build/report
-	cp report/final/main.tex build/report/
-	cp -r report/final/figures build/report/figures
-	@if ls build/figures/*.pdf >/dev/null 2>&1; then cp build/figures/*.pdf build/report/figures/; \
-	  echo "using the figures in build/figures"; fi
-	cd build/report && latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex > latexmk.log 2>&1 \
-	  || { tail -30 main.log; exit 1; }
-	@grep -o "Output written.*" build/report/main.log
-
-## Recompute the report's numbers and compare them with the text of report/final/main.tex.
+## Recompute the report's numbers and compare them with the text of the submitted report (report/final/main.txt).
 check:
 	$(PY) -I scripts/check_numbers.py
 
-all: setup lint test sim-small figures report check
+all: setup lint test sim-small figures check
 
 clean:
 	rm -rf build

@@ -1,0 +1,730 @@
+How I Met Your SLOs: Soft-Deadline Scheduling for
+KV Transfers in Disaggregated LLM Serving
+Dhruv Rawat
+University of Michigan
+Ann Arbor, USA
+Yuchen Wang
+University of Michigan
+Ann Arbor, USA
+Jordan Hernandez-Mares
+University of Michigan
+Ann Arbor, USA
+Abstract
+A language model can finish computing its first token while
+the user still waits for another request’s data to move. In the
+SGLang configuration we study, the token travels with the
+last chunk of the key-value (KV) cache. An overdue transfer
+at the head of the queue can therefore make other requests
+late. On a conversation trace, lowering the priority of selected
+transfers met 8.2% more deadlines than first-in, first-out ser-
+vice and dropped no requests. Aborting overdue transfers
+met 13.7% more deadlines than the same baseline but reduced
+utility by 7.1% under a model that gives late responses partial
+credit. We implement SRPT-Cap, which ranks transfers by
+remaining size, and Hot-First, which estimates utility at risk
+per second of service. Both raise the priority of substantially
+overdue requests. In a transfer-bound simulation, SRPT-Cap
+came within 1% of Hot-First’s utility. On a tool-agent trace
+where much of the delay preceded prefill, both trailed a pol-
+icy that favored recently overdue requests.
+1 Introduction
+A response that arrives a moment late and one that never
+arrives look identical to a scheduler that counts deadlines
+met. The difference matters when a large language model
+(LLM) server is overloaded. Finishing an overdue request
+can make the next request late. Deferring it indefinitely can
+leave a user waiting for an answer the model has already
+begun to generate.
+We study this choice at the boundary between prefill and
+decode. Disaggregated serving lets operators provision the
+two stages independently [14, 15, 20]. The prefill instance
+processes the prompt and transfers its key-value (KV) cache
+to the decode instance. In the SGLang configuration we study,
+prefill also computes the first output token. The client re-
+ceives it only after the last KV chunk arrives. The sender
+can therefore affect time to first token (TTFT) even after the
+model has computed that token.
+SGLang’s Mooncake connector sends chunks in first-in,
+first-out (FIFO) order. A transfer at the head of the queue
+can consume the time a request behind it has left. Earliest
+deadline first (EDF) has a related weakness. Every expired
+deadline precedes every unexpired one. A sender that follows
+EDF can keep serving overdue requests while others miss
+their deadlines.
+Prefill
+GPU latelatelivelive
+send queue
+serial
+worker
+Decode
+GPU
+KV
+first token
+prompt
+head of the queue
+Figure 1. The first token travels with the last KV chunk.
+A single worker serves each send queue.
+When should the sender let an overdue request go first? If
+a short overdue transfer fits within the next request’s re-
+maining slack, the sender can reduce one user’s wait while
+the other request still meets its deadline. We capture this
+opportunity by treating TTFT targets as soft deadlines. Each
+response earns full utility until its deadline and progressively
+less thereafter. We study schedules that retain admitted re-
+quests, so the sender must decide how to divide its time even
+after deadlines have passed.
+We implement two policies in SGLang. SRPT-Cap favors
+requests with the fewest KV bytes left. Hot-First estimates
+how much utility a request would lose by waiting and divides
+that loss by its remaining transfer time. Both give priority to
+requests that have waited far beyond their deadlines.
+Our experiments separate the benefit of changing FIFO
+from the benefit of estimating utility. On a conversation
+trace, moving selected transfers to a lower priority improved
+deadline attainment without dropping requests. When we
+isolated transfer contention in simulation, ranking by re-
+maining size captured nearly all the benefit of estimating
+utility. On a second hardware workload, much of the delay
+preceded prefill and a simpler policy that favored recently
+overdue requests achieved higher utility than either pro-
+posed policy. These results show why the location of delay
+matters when choosing where to schedule requests.
+2 How KV Transfers Delay the First Token
+The first token’s path. In SGLang [19] at commit 1b38828,
+the decode instance reserves memory before prefill begins.
+As prefill processes the prompt, it produces KV chunks that
+the sender can transfer while computation continues. The
+first output token travels in the metadata of the final chunk.
+The decode instance streams that token to the client with its
+first decode output (Figure 1). Transfer and prefill can overlap.
+1
+
+Dhruv Rawat, Yuchen Wang, and Jordan Hernandez-Mares
+Stock FIFO
+Live first
+𝐷1 (late) 𝐷2 (late) 𝐿
+𝐿 𝐷1 𝐷2
+deadline of𝐿
+𝐿 misses: 3 misses
+𝐿 meets: 2 misses
+time (one send worker)
+Figure 2. Sending 𝐿 first prevents a third miss. Both
+overdue requests still complete.
+0 2 4
+alone
+after a 30K-token request 4.47 s
+0.14 s
+TTFT of a 1,024-token request (s)
+prefill wait behind the large request, and other
+wait from own prefill end to first KV send
+Figure 3. Median TTFT over five A100 trials. The short
+request waits for its first send even after its own prefill
+ends.
+Advancing the final KV arrival reduces TTFT only to the
+extent that the client is waiting for it. Decode scheduling
+and response delivery can add further delay.
+Where requests compete. The Mooncake connector assigns
+each request to one of four queues per prefill process by
+destination. With one decode instance, all requests share
+a queue. A single worker removes the head chunk, waits
+for the GPU to finish producing it, and completes the send
+before taking another chunk. The host thus determines the
+order before the transport sees the data.
+Figure 2 shows how this order can cause an avoidable miss.
+Both 𝐷1 and 𝐷2 are already late. Request 𝐿 can still meet its
+deadline if sent first. FIFO sends both overdue transfers ahead
+of 𝐿, and all three requests miss. Reordering the same bytes
+lets 𝐿 finish on time while preserving service for 𝐷1 and 𝐷2.
+Interference after prefill. We ran unmodified SGLang with
+Qwen2.5-7B on one NVIDIA A100. Prefill and decode shared
+the GPU and exchanged KV data over Mooncake TCP on
+the loopback interface. A 1,024-token prompt had a median
+TTFT of 0.14 s in isolation and 4.47 s when submitted 0.2 s
+after a 30,720-token prompt. The short request spent 1.25 s
+between completing prefill and starting its first KV send
+(Figure 3). This interval alone was nearly nine times the
+short request’s entire TTFT in isolation.
+We then replayed the Mooncake conversation trace [15]
+at 10× the original arrival rate. For the 303 requests that
+missed their deadlines, the interval from prefill completion
+to final KV arrival accounted for 72.9% of aggregate TTFT
+(Figure 4). This interval includes the request’s own transmis-
+sion. The worker spent 84% of the interval sending data for
+other requests. The median interval was 8.8 s for requests
+0 20 40 60 80 100
+Share of missed requests’ TTFT (%)
+waiting to start prefill own prefill
+prefill end to KV landed KV landed to first token
+Figure 4. Time to first token for 303 deadline misses
+on the A100. The interval after prefill includes both
+waiting and transmission.
+0 5 10 15 20
+0
+0.5
+1
+Lateness 𝑡− 𝑑𝑖 (s)
+Utility 𝑈𝑖 (𝑡)
+on-time count (step) short, 𝜏 = 2 s
+long, 𝜏 = 6 s very long, 𝜏 = 10 s
+Figure 5. The utility model gives partial credit for a late
+response. The decay time equals the request’s original
+TTFT budget.
+that missed their deadlines and 0.34 s for those that met them.
+To decide which of those transfers could wait, we need to
+specify how much lateness costs.
+3 From Deadlines to Utility
+For request 𝑖, we express the TTFT service-level objective
+(SLO) as a budget 𝐵𝑖 and a deadline 𝑑𝑖 =𝑎𝑖 +𝐵𝑖, where 𝑎𝑖
+is its scheduled arrival time. The budget starts at 2 s, rises
+to 6 s at 8,192 tokens, and reaches 10 s at 32,768 tokens. The
+original prompt length determines the class even when we
+truncate the input for execution.
+What an overdue response is worth. Following work on
+time-dependent utility [5, 8], we assign a response whose
+first token reaches the client at time𝑡 the utility
+𝑈𝑖 (𝑡) = exp
+(︃
+− max(0,𝑡−𝑑𝑖) 𝜏𝑖
+)︃
+, 𝜏𝑖 =𝐵𝑖. (1)
+On-time responses earn one unit. A response one budget late
+retains a fraction 𝑒−1 of that value in every class (Figure 5).
+The decay rate encodes an assumption about an application’s
+tolerance for delay. We did not fit it to user preferences.
+Appendix B relates the model to binary deadline attainment.
+Our goal is to maximize total utility across admitted re-
+quests while retaining each request for service. A failed or
+discarded request earns zero. Counting only deadlines met
+would give the sender no reason to finish an overdue transfer,
+even if doing so costs little and leaves other deadlines intact.
+A deadline-based baseline. We adapt the Moore–Hodgson
+algorithm [13] to the sender. We scan requests by deadline
+and sum their remaining transfer times using a fixed rate. If
+2
+
+How I Met Your SLOs: Soft-Deadline Scheduling for KV Transfers in Disaggregated LLM Serving
+ready
+requests
+1. cap tier: past𝑑𝑖 + 2𝐵𝑖 ,
+earliest cap first
+2. all other requests
+srpt-cap: fewest bytes
+hot-first: largestℎ𝑖
+Figure 6. The worker checks the lateness threshold
+before applying either policy to ready requests.
+the current time plus the cumulative transfer time and one
+decode step exceeds the current deadline, we remove the
+largest remaining transfer in that prefix. We permanently
+lower its priority and continue the scan. We call this policy
+demotion. The worker serves retained high-priority requests
+by EDF and demoted requests by scheduled arrival time.
+The sender can thus demote a large transfer that could
+still meet its own deadline if doing so leaves time for several
+smaller ones. Once a request enters the lower tier, however,
+its remaining utility has no influence on its position.
+4 Scheduling KV Transfers
+At each chunk boundary, a worker ranks the requests in
+its queue whose next chunk is ready. It sends one chunk to
+completion before reconsidering the queue. Both proposed
+policies rank all eligible requests, independently of the de-
+motion baseline.
+When priority overrides the score. Short transfers can re-
+peatedly displace large ones. Each time the sender defers
+an overdue request, it also reduces the utility the request
+can still earn. This can cause a utility-based policy to keep
+deferring the same request. We give each request a threshold
+𝑐𝑖 =𝑑𝑖 + 2𝐵𝑖. At time 𝑡, if 𝑡+𝛿 >𝑐𝑖, even an instantaneous
+transfer would exceed the threshold under our estimate 𝛿 for
+one decode step. We call the request capped. At the threshold
+it retains𝑒−2 of its original utility under Equation 1.
+The ready capped request with the earliest threshold goes
+first (Figure 6). A request with a later threshold cannot dis-
+place it while its next chunk is ready. A chunk already in
+flight still finishes, and a request may have to wait for its
+next chunk or for earlier thresholds. Priority alone cannot
+guarantee a completion time under sustained overload or
+transfer failure.
+SRPT-Cap. If no capped request is ready, SRPT-Cap
+chooses the request with the fewest remaining KV bytes 𝑏𝑖.
+At a common transfer rate this gives the shortest remain-
+ing processing time (SRPT) order [2] without estimating
+bandwidth. Smaller prompts also receive tighter budgets in
+our workloads. Size can therefore favor urgent requests, but
+it cannot distinguish equally sized transfers with different
+amounts of slack.
+client SGLang prefill send queue + order module SGLang decode deadline
+pick logindependent order auditor server setting
+Figure 7. Request metadata reaches the sender through
+the prefill instance. The A30 experiments record prior-
+ity decisions for offline checks.
+Hot-First. The instantaneous rate of utility loss is zero be-
+fore the deadline. A request about to miss its deadline thus
+looks as safe as one with ample slack. Hot-First instead com-
+pares two possible outcomes for each request. It estimates
+first-token arrival if the request receives immediate service
+and if all other work in the current queue goes first.
+Let 𝑄 denote the total remaining bytes in the queue and
+ˆ𝑟 the estimated transfer rate. The estimated service time 𝑝𝑖,
+first-token arrival 𝑓𝑖 under immediate service, and additional
+wait𝑊𝑖 under deferral are
+𝑝𝑖 = 𝑏𝑖 ˆ𝑟 , 𝑓𝑖 =𝑡+𝑝𝑖 +𝛿, 𝑊𝑖 = 𝑄−𝑏𝑖 ˆ𝑟 . (2)
+These estimates assume the current rate persists and omit
+future arrivals and stalls. The score measures utility at risk
+per second of remaining transfer time,
+ℎ𝑖 = 𝑈𝑖 (𝑓𝑖)−𝑈𝑖 (𝑓𝑖 +𝑊𝑖) 𝑝𝑖 . (3)
+When no capped request is ready, Hot-First selects the
+largest positive score. A request with 𝑓𝑖 +𝑊𝑖 ≤𝑑𝑖 can wait at
+no estimated cost. One with 𝑓𝑖 ≤𝑑𝑖 < 𝑓𝑖 +𝑊𝑖 gets a positive
+score before it misses. An overdue transfer can also score
+highly if it can finish quickly and would lose much of its
+remaining utility by waiting. If all scores are zero, Hot-First
+favors requests predicted to finish on time in EDF order, then
+the smallest normalized lateness (𝑓𝑖 −𝑑𝑖)/𝜏𝑖. Both policies
+break ties by enqueue order.
+5 Implementation
+We replace each Mooncake send queue with a dictionary
+of per-request queues. The scheduler stores metadata and
+references to existing buffers. It copies no KV data and leaves
+GPU kernels, batching, memory allocation, and the transport
+unchanged. The client sends the deadline and class in the
+JSON request body (Figure 7). To compute 𝑏𝑖, the sender
+subtracts dequeued pages from the request’s total page count
+and converts the remainder to bytes. The estimate includes
+chunks that prefill has yet to produce.
+The patched FIFO baseline waits for the global head just as
+stock SGLang does. The other policies query CUDA events
+without blocking and may skip a head chunk that is still
+3
+
+Dhruv Rawat, Yuchen Wang, and Jordan Hernandez-Mares
+0 5 10 15 20
+EDF order†
+SRPT order†
+Demote, never drop
+dropped
+0%
+0%
+0%
+Deadlines met vs. patched FIFO (% more)
+Figure 8. Deadlines met relative to patched FIFO on the
+A100. Dots represent windows and bars show geometric
+means with 95% intervals. The right panel shows drops.
+Daggers mark the earlier ten-window runs.
+being produced. Comparing these policies with FIFO there-
+fore measures both readiness handling and prioritization. For
+each reordering decision, the worker scans request heads
+under the queue lock. With 𝑛 queued requests, both pro-
+posed policies take 𝑂(𝑛) time per decision. Demotion takes
+𝑂(𝑛 log𝑛) time because it orders requests by deadline and
+tracks the largest transfer in each prefix.
+Estimating the transfer rate. Hot-First smooths transmitted
+bytes 𝑥 𝑗 and send duration 𝑠𝑗 separately after transfer 𝑗. With
+𝛼 = 0.2, the update is
+¯𝑥 𝑗 =𝛼𝑥 𝑗 +(1−𝛼) ¯𝑥 𝑗−1,
+¯𝑠𝑗 =𝛼𝑠 𝑗 +(1−𝛼)¯𝑠𝑗−1.
+We initialize the averages with a synthetic one-second trans-
+fer at the configured rate and use ˆ𝑟 𝑗 = ¯𝑥 𝑗/¯𝑠𝑗 . Estimation error
+affects both 𝑝𝑖 and 𝑊𝑖 in Equation 2. We did not measure
+estimation error on the A30 runs. Appendix C describes the
+implementation and the scope of our checks.
+6 Evaluation
+We measure the fraction of requests that meet their deadlines,
+mean utility per submitted request, and how late the first
+token arrives. We use the A100 to test demotion against FIFO,
+simulation to isolate scheduling under transfer contention,
+and the A30 experiments to compare both proposed policies
+with other ways to serve overdue requests.
+6.1 Can demotion prevent deadline misses?
+We replayed disjoint windows of the conversation trace on
+the A100 setup from Section 2, truncating prompts at 30,000
+tokens. Demotion used a fixed rate of 2.16 × 109 bytes/s.
+Patched FIFO met 58% of deadlines. We compute each pol-
+icy’s ratio to FIFO within each window and report the geo-
+metric mean with a 95% exact sign-flip interval.
+Across 13 windows, demotion met 8.2% more deadlines
+than FIFO without dropping a request (ratio 1.082, interval
+[1.055, 1.110]). In an earlier ten-window experiment, EDF
+improved the count by 0.7% and SRPT by 4.2%. Under SRPT
+FIFO met
+(1,609)
+missed under both
+(1,008)
+rescued by demotion
+(143)
+0
+25
+50
+75
+100
+13
+69
+88
+15
+69
+n/a
+Share of group (%)
+a request already past its deadline was queued ahead
+time on overdue requests matched or exceeded lateness
+Figure 9. Time spent on overdue transfers under FIFO.
+A rescued request missed under FIFO and met its dead-
+line under demotion.
+the fraction of the longest requests that met their deadlines
+fell by 5.0 percentage points (Figure 8).
+Which requests benefited? For each request, we measured
+the time FIFO spent sending already overdue transfers be-
+tween that request’s prefill completion and the start of its
+final chunk. This time equaled or exceeded the request’s
+lateness for 99 of the 143 misses that demotion prevented,
+compared with 154 of the 1,008 requests that missed under
+both policies (Figure 9). This comparison treats all such time
+as removable. It shows an association and cannot identify
+which transfer caused a particular miss. Appendix A reports
+the comparison for small misses and the intervals for the
+other A100 results.
+When the metrics disagree. We rescored the runs with
+Equation 1. Demotion improved mean utility by 1.8% over
+FIFO. In a separate 14-window comparison, aborting overdue
+transfers met 13.7% more deadlines than FIFO but reduced
+utility by 7.1%. Under this model the value lost by dropping
+requests outweighed the extra on-time responses.
+6.2 How much does predicting utility add?
+Our discrete-event simulator replays ten conversation win-
+dows on one prefill instance and one link. We fit prefill time
+to unloaded single-request measurements. As prefill pro-
+gresses, the simulator releases KV data in four groups of
+layers per request. Policies know the exact link rate. We cal-
+ibrated the link on the same windows used for evaluation.
+FIFO met 58.6% of deadlines at the heavier load and 75% at
+the lighter load.
+At the heavier load, utility averaged 0.764 for FIFO, 0.883
+for demotion, 0.912 for SRPT-Cap, and 0.914 for Hot-First
+(Figure 10). Hot-First improved utility over demotion by 3.5%
+at the heavier load and 3.7% at the lighter load. Against
+FIFO, Hot-First gained 20.1% and 9.4%, respectively. At both
+loads SRPT-Cap came within 1% of Hot-First. These relative
+changes use geometric means of window-level ratios, so they
+can differ from ratios of the reported averages.
+4
+
+How I Met Your SLOs: Soft-Deadline Scheduling for KV Transfers in Disaggregated LLM Serving
+0.75 0.8 0.85 0.9 0.95
+FIFO
+EDF
+demotion, oldest first
+srpt-cap
+hot-first
+0.764
+0.860
+0.883
+0.912
+0.914
+Mean utility per request (𝜏𝑖 =𝐵𝑖 )
+Figure 10. Mean utility across ten simulated windows
+at the heavier load. All policies shown retain every
+request.
+0.75 0.8 0.85 0.9 0.95
+0
+50
+100
+150 hot-first, no cap
+SRPT, no cap
+srpt-cap, hot-first
+FIFO
+EDF
+demotion
+the cap: 4.5× shorter worst
+lateness for 1.9% of utility
+Mean utility per request (𝜏𝑖 =𝐵𝑖 )
+Worst lateness (s)
+Figure 11. Maximum lateness and mean utility in simu-
+lation. Arrows show how adding the cap changes each
+policy.
+How the cap affects long waits. At the heavier load, adding
+the cap to Hot-First reduced maximum lateness across the ten
+windows from 140.7 to 31.5 s at a cost of 1.9% in mean utility.
+For SRPT, the cap reduced maximum lateness from 82.1 to
+25.4 s and mean utility by 0.9% (Figure 11). Both capped
+policies achieved higher utility and lower maximum lateness
+than demotion, whose worst miss was 50.5 s. SRPT-Cap came
+within 0.8 s of FIFO’s maximum lateness.
+Despite similar FIFO deadline attainment, simulation over-
+stated the gain from demotion. Demotion met 1.44× as many
+deadlines as FIFO in simulation and 1.082× as many on the
+A100. Unloaded prefill timing, layer grouping, and exact rate
+information limit how well these gains predict hardware
+performance.
+6.3 How much delay can the sender
+address?
+We replayed 36 windows of the Mooncake tool-agent trace
+on two hosts with one A30 each. On each host, prefill and
+decode ran on the same GPU with Qwen2.5-3B and used
+loopback TCP. We adapted the low-priority ordering from
+Cascade [1] to serve the least overdue request first. We also
+tested the relegation rule from Niyama [6]. Failed requests
+received zero utility and counted as worst-case lateness.
+Utility. Least-late-first achieved the highest mean utility
+across windows among policies that retained requests (0.618).
+5 10 20 50 100 200 fail
+5
+10
+20
+50
+100
+200
+fail
+31 of 36 below the diagonal
+median ratio 0.62 (30 finite pairs)
+Least-late-first tier: p99 lateness (s)
+srpt-cap: p99 lateness (s)
+both finite (30)
+srpt-cap p99 is a failure (5)
+least-late p99 is a failure (1)
+Azure trace did not confirm the gain
+Figure 12. Exploratory comparison of 99th-percentile
+lateness across A30 tool-agent windows. Failure mark-
+ers denote worst-case outcomes.
+Hot-First scored 0.579, demotion 0.572, SRPT-Cap 0.571, the
+Niyama rule 0.569, and FIFO 0.551. In congested windows,
+50–66% of lateness accrued before prefill began. The sender
+could not recover that time. Giving capped requests priority
+could also delay requests that still had time to meet their
+deadlines.
+Tail latency and failures. Neither proposed policy met
+the preregistered criterion for reducing tail lateness. An ex-
+ploratory comparison favored SRPT-Cap over least-late-first
+on 99th-percentile lateness in 31 of 36 windows (Figure 12).
+We tested this observation on 93 windows of the Azure 2023
+conversation trace [12]. SRPT-Cap had lower 99th-percentile
+lateness in 56 windows and higher lateness in 19. However,
+17 windows contained failures under SRPT-Cap, compared
+with three under least-late-first. Across all 93 windows, FIFO
+also had lower tail lateness than SRPT-Cap. The second trace
+did not confirm a reliable improvement.
+7 Discussion
+Reordering transfers cannot free decode memory reserved
+for KV data that never arrives. We observed this failure mode
+even under FIFO. A failed Mooncake batch could leave the
+decode instance holding reservations while the transport
+temporarily blocked the session. Retaining a request in the
+scheduler therefore gives no guarantee of delivery.
+The choice at the cap also matters. In an exploratory A30
+comparison, dropping requests at the cap achieved mean
+utility of 0.691 while 18.8% of requests failed to receive a re-
+sponse. An operator who requires continued service for over-
+due requests must impose that constraint explicitly. Mean
+utility alone can favor abandoning them.
+Both main hardware studies used colocated processes and
+loopback TCP. The models, traces, and scheduling code also
+differed between studies. We cannot attribute the contrast
+to GPU type or extrapolate the gains to a network between
+5
+
+Dhruv Rawat, Yuchen Wang, and Jordan Hernandez-Mares
+hosts. A useful deployment test would measure how long
+ready chunks wait behind competing transfers before chang-
+ing the scheduling policy.
+8 Related Work
+Deadline-aware transports can stop transfers that can no
+longer finish on time [3, 7, 18]. Nuska prioritizes communi-
+cation in disaggregated serving by stage and urgency [16].
+We study the earlier decision of which ready chunk the host
+submits to the transport, including when to serve requests
+that are already late.
+LLM schedulers face similar choices at admission and dur-
+ing generation. Scorpio and SLOs-Serve can reject or redirect
+requests at risk of missing their targets [4, 17]. Cascade and
+Niyama keep a lower-priority class of work for later ser-
+vice [1, 6]. We borrow their ordering rules for comparison
+at the KV sender. Our experiments do not evaluate either
+system end to end.
+TimelyLLM uses time-dependent utility for robotic appli-
+cations [10]. Andes predicts how scheduling a token stream
+changes the quality of the user’s experience [11]. Hot-First
+applies the related idea of value per unit of service time [5]
+to the wait for the first token. Holding the cap fixed across
+policies lets us measure how much the estimate adds beyond
+remaining size.
+9 Conclusion
+Changing which KV chunk goes next can prevent deadline
+misses without dropping overdue requests. In our transfer-
+bound simulation, ranking by remaining bytes achieved
+nearly the same utility as predicting the cost of waiting. On
+the tool-agent trace, a policy that served recently overdue
+requests first did better than either proposal. Before adopt-
+ing a more complex sender, operators should measure both
+the time ready chunks spend behind other transfers and the
+delay requests accumulate before prefill.
+6
+
+How I Met Your SLOs: Soft-Deadline Scheduling for KV Transfers in Disaggregated LLM Serving
+References
+[1] Muhammad Adnan, Rohan Mahapatra, Prashant J. Nair, Daniel Berger,
+Pantea Zardoshti, Rodrigo Fonseca, and Esha Choukse. 2026. Cascade:
+Exploiting SLO-Aware latency budget for fair and high goodput LLM
+inference serving. arXiv:2608.06557 https://arxiv.org/abs/2608.06557
+[2] Nikhil Bansal and Mor Harchol-Balter. 2001. Analysis of SRPT Sched-
+uling: Investigating Unfairness. In Proceedings of the 2001 ACM SIG-
+METRICS International Conference on Measurement and Modeling of
+Computer Systems. 279–290.
+[3] Li Chen, Kai Chen, Wei Bai, and Mohammad Alizadeh. 2016. Schedul-
+ing Mix-flows in Commodity Datacenters with Karuna. In Proceedings
+of the ACM SIGCOMM 2016 Conference. doi:10.1145/2934872.2934888
+[4] Siyuan Chen, Zhipeng Jia, Samira Khan, Arvind Krishnamurthy, and
+Phillip B. Gibbons. 2025. SLOs-Serve: Optimized Serving of Multi-SLO
+LLMs. arXiv:2504.08784 [cs.DC] https://arxiv.org/abs/2504.08784
+[5] Raymond Keith Clark. 1990. Scheduling Dependent Real-Time Activities.
+PhD thesis, technical report CMU-CS-90-155. School of Computer
+Science, Carnegie Mellon University. https://www.csd.cs.cmu.edu/
+sites/default/files/phd-thesis/CMU-CS-90-155.pdf
+[6] Kanishk Goel, Jayashree Mohan, Nipun Kwatra, Ravi Shreyas
+Anupindi, and Ramachandran Ramjee. 2025. Niyama : Breaking the
+Silos of LLM Inference Serving. arXiv:2503.22562 https://arxiv.org/
+abs/2503.22562
+[7] Chi-Yao Hong, Matthew Caesar, and P. Brighten Godfrey. 2012. Fin-
+ishing Flows Quickly with Preemptive Scheduling. In Proceedings of
+the ACM SIGCOMM 2012 Conference. 127–138. https://conferences.
+sigcomm.org/sigcomm/2012/paper/sigcomm/p127.pdf
+[8] E. Douglas Jensen, C. Douglass Locke, and Hideyuki Tokuda. 1985.
+A Time-Driven Scheduling Model for Real-Time Operating Systems.
+In Proceedings of the 6th IEEE Real-Time Systems Symposium (RTSS).
+112–122.
+[9] Jan Karel Lenstra and David B. Shmoys. 2020. Elements of Scheduling.
+arXiv:2001.06005 [cs.DS] doi:10.48550/arXiv.2001.06005
+[10] Neiwen Ling, Guojun Chen, and Lin Zhong. 2024. TimelyLLM: Seg-
+mented LLM Serving System for Time-sensitive Robotic Applications.
+arXiv:2412.18695 doi:10.48550/arXiv.2412.18695
+[11] Jiachen Liu, Jae-Won Chung, Zhiyu Wu, Fan Lai, Myungjin Lee,
+and Mosharaf Chowdhury. 2024. Andes: Defining and Enhanc-
+ing Quality-of-Experience in LLM-Based Text Streaming Services.
+arXiv:2404.16283 https://arxiv.org/abs/2404.16283
+[12] Microsoft. 2023. Azure LLM Inference Trace 2023. Azure Public Datasets.
+[13] J. Michael Moore. 1968. An 𝑛 Job, One Machine Sequencing Algorithm
+for Minimizing the Number of Late Jobs. Management Science 15, 1
+(1968), 102–109. https://doi.org/10.1287/mnsc.15.1.102
+[14] Pratyush Patel, Esha Choukse, Chaojie Zhang, Aashaka Shah, Íñigo
+Goiri, Saeed Maleki, and Ricardo Bianchini. 2024. Splitwise: Effi-
+cient generative LLM inference using phase splitting. In International
+Symposium on Computer Architecture (ISCA 2024). arXiv:2311.18677
+https://arxiv.org/abs/2311.18677
+[15] Ruoyu Qin, Zheming Li, Weiran He, Jialei Cui, Feng Ren, Mingxing
+Zhang, Yongwei Wu, Weimin Zheng, and Xinran Xu. 2025. Moon-
+cake: Trading More Storage for Less Computation — A KVCache-
+centric Architecture for Serving LLM Chatbot. In 23rd USENIX Confer-
+ence on File and Storage Technologies (FAST 25). USENIX Association,
+Santa Clara, CA, 155–170. https://www.usenix.org/conference/fast25/
+presentation/qin
+[16] Yijun Sun, Xudong Liao, Songrun Xie, Hao Chen, Han Tian, Wenxue Li,
+Yiming Zhang, and Kai Chen. 2026. Nuska: Stage-Aware Communica-
+tion Scheduling for Disaggregated LLM Serving. Version 2, September
+2026. arXiv:2603.17456v2 [cs.NI] https://arxiv.org/abs/2603.17456v2
+[17] Yinghao Tang, Tingfeng Lan, Bo Pan, Xiuqi Huang, Hui Lu, and Wei
+Chen. 2025. Scorpio: Serving Right Requests at the Right Time for
+Heterogeneous SLOs in LLM Inference. arXiv:2505.23022 [cs.LG]
+doi:10.48550/arXiv.2505.23022
+[18] Christo Wilson, Hitesh Ballani, Thomas Karagiannis, and Ant Row-
+stron. 2011. Better Never than Late: Meeting Deadlines in Datacenter
+Networks. In Proceedings of the ACM SIGCOMM 2011 Conference. https:
+//conferences.sigcomm.org/sigcomm/2011/papers/sigcomm/p50.pdf
+[19] Lianmin Zheng, Liangsheng Yin, Zhiqiang Xie, Chuyue Sun, Jeff
+Huang, Cody Hao Yu, Shiyi Cao, Christos Kozyrakis, Ion Stoica,
+Joseph E. Gonzalez, Clark Barrett, and Ying Sheng. 2024. SGLang:
+Efficient Execution of Structured Language Model Programs. In
+Advances in Neural Information Processing Systems 37 (NeurIPS
+2024). https://proceedings.neurips.cc/paper_files/paper/2024/hash/
+724be4472168f31ba1c9ac630f15dec8-Abstract-Conference.html
+[20] Yinmin Zhong, Shengyu Liu, Junda Chen, Jianbo Hu, Yibo Zhu, Xu-
+anzhe Liu, Xin Jin, and Hao Zhang. 2024. DistServe: Disaggregating
+Prefill and Decoding for Goodput-optimized Large Language Model
+Serving. In 18th USENIX Symposium on Operating Systems Design and
+Implementation (OSDI 24). USENIX Association, Santa Clara, CA, 193–
+210. https://www.usenix.org/conference/osdi24/presentation/zhong-
+yinmin
+7
+
+Dhruv Rawat, Yuchen Wang, and Jordan Hernandez-Mares
+A Measuring Transfer Interference
+Figure 3 separates the wait for the short request’s first send
+from the rest of its TTFT. Both bars report medians of five
+trials. In the paired case, the short request can wait both
+before and after its prefill completes. The interval ending at
+first send isolates the initial wait. The trace breakdown in
+Figure 4 instead ends at final KV arrival and also includes
+transmission and gaps between chunks.
+The analysis in Figure 9 uses another interval. For a re-
+quest that missed under FIFO, we sum the time spent serving
+overdue requests after its prefill and before its last send starts.
+We compare that sum with how late its first token was under
+FIFO. Among requests that missed by at most one second,
+the sum covered the miss for 66% of requests that met their
+deadline under demotion and 10% of those that missed under
+both policies. Restricting the comparison to small misses
+reduces the influence of the size of the miss itself.
+Additional A100 comparisons. Relative to FIFO, the ratio
+of deadlines met was 1.007 for EDF ([1.000, 1.014]) and 1.042
+for SRPT ([1.020, 1.064]). The utility ratio for demotion was
+1.018 ([1.003, 1.033]). Aborting overdue transfers gave a dead-
+line ratio of 1.137 ([1.098, 1.179]) and a utility ratio of 0.929
+([0.903, 0.955]). All intervals use the sign-flip procedure in
+Section 6.1. Each comparison uses its own FIFO runs. The dif-
+ferent sets of windows preclude a paired comparison across
+all policies.
+B How the Utility Score Behaves
+Waiting after a deadline. If 𝑓𝑖 >𝑑𝑖, both estimates in Equa-
+tion 3 fall on the decaying part of Figure 5. Substituting
+Equation 1 gives
+ℎ𝑖 = 𝑈𝑖 (𝑓𝑖) 𝑝𝑖 (︂ 1−𝑒−𝑊𝑖 /𝜏𝑖 )︂ . (4)
+For 𝑊𝑖 ≫𝜏𝑖, the score approaches the utility still available
+per second of service. When the queue is short, waiting
+puts only a fraction of that utility at risk. This distinction
+matters when one request can wait through a short transfer
+but would lose much of its value if it waited through a long
+one.
+Relation to discounted scheduling. Consider a fixed set of
+overdue requests available on a single worker, with known
+service times and a common decay constant 𝜏. Suppose the
+worker can finish each request without interruption and
+the cap does not intervene. Serving 𝑖 before 𝑗 yields 𝑈𝑖 (𝑓𝑖)+
+𝑒−𝑝𝑖 /𝜏𝑈𝑗 (𝑓𝑗). Swapping the order yields 𝑈𝑗 (𝑓𝑗)+𝑒−𝑝 𝑗 /𝜏𝑈𝑖 (𝑓𝑖).
+Comparing the two gives the classical discounted reward
+order [9], which ranks requests by decreasing
+𝑅𝑖 = 𝑈𝑖 (𝑓𝑖) 1−𝑒−𝑝𝑖 /𝜏 .
+For 𝑝𝑖 ≪𝜏 and 𝑊𝑖 ≫𝜏, 𝑅𝑖 ≈𝜏ℎ𝑖. This restricted comparison
+does not establish optimality for online chunk scheduling
+with different budgets and arrival times.
+Binary deadlines. As 𝜏𝑖 tends to zero from above, Equa-
+tion 1 converges to one for 𝑡≤𝑑𝑖 and zero otherwise. Sub-
+stituting that binary function directly into Equation 3 gives
+1/𝑝𝑖 when 𝑓𝑖 ≤𝑑𝑖 < 𝑓𝑖 +𝑊𝑖 and zero otherwise. Below the
+cap, the shortest at-risk transfer then goes first. With pos-
+itive decay times an overdue request can retain a positive
+score and outrank an on-time request with slack. We tie the
+cap to 𝐵𝑖 so that changing 𝜏𝑖 does not also change when the
+sender overrides the score.
+C Implementation and Validation
+Chunk selection. The deadline field holds the absolute
+deadline in Unix seconds. The priority field identifies the
+latency class. The processes for each hardware run share a
+host clock. A condition variable protects the dictionary of
+double-ended queues in each shard. The worker checks the
+head of each queue and recomputes the total backlog at each
+Hot-First decision. A hardware send covers a prefill chunk
+across all layers. The worker cannot interrupt that send, but
+it can switch requests before sending the next chunk. With
+𝑛 queued requests and 𝑘 pending chunks, the additional
+metadata and references take𝑂(𝑛+𝑘) space.
+What the checks cover. The A100 demotion experiments
+used an earlier revision of the ordering module. In the later
+A30 implementation, CPU tests control the clock, readiness,
+and failure callbacks to check FIFO ordering, threshold pri-
+ority, and request retention. After each audited A30 run, a
+separate program compared the chosen priority key with the
+logged runner-up using the recorded inputs (Figure 7). This
+check can detect an inversion between those two candidates.
+It cannot detect a request missing from the candidate set. We
+did not run the auditor on the A100.
+Simulation scope. The simulator implements the policies
+separately from SGLang. It enqueues units as prefill produces
+them. On hardware, a chunk can already be at the FIFO head
+while the worker waits for the GPU. We did not verify that
+the simulator reproduces this wait.
+8
