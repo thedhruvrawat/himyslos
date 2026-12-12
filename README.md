@@ -79,7 +79,7 @@ Times are wall-clock times measured on a 4-core laptop.
 
 | Step | Command | Time | Expected output |
 |---|---|---|---|
-| 1 | `make test` | about 2.5 min | `584 passed, 8 skipped`. The skips need an SGLang checkout (`HIMYSLOS_SGLANG_1B38828`) or raw GPU logs. |
+| 1 | `make test` | about 2.5 min | `614 passed, 8 skipped`. The skips need an SGLang checkout (`HIMYSLOS_SGLANG_1B38828`) or raw GPU logs. |
 | 2 | `make lint` | seconds | `All checks passed!` |
 | 3 | `make sim-small` | 5 to 8 s | The heavier-load table: one row per order with mean utility (`V k=1`) and worst lateness (`late max s`); for example `hf ... 0.914 ... 31.5`. Writes nothing. |
 | 4 | `make sim` | about 15 s (it runs one process per core) | Both loads; writes `results/report_sim/<UTC time>/cells.csv` (140 rows). |
