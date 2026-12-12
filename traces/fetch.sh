@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Download the two public Mooncake traces the report uses (conversation and tool-agent, FAST'25 release) into
-# traces/raw/mooncake/.
+# traces/raw/mooncake/, and, on request, the Azure LLM inference 2023 conversation trace (the report's Azure runs)
+# into traces/raw/azure2023/.
 #
 # Usage:
-#   traces/fetch.sh                 # both traces
+#   traces/fetch.sh                 # both Mooncake traces
+#   traces/fetch.sh azure2023       # the Azure 2023 conversation trace
 #   traces/fetch.sh --verify        # only check files against traces/SHA256SUMS
 #   traces/fetch.sh --record ...    # first download of a new source: accept files with no recorded hash
 #
@@ -20,11 +22,13 @@ SUMS="$HERE/SHA256SUMS"
 UA="himyslos-trace-fetch/0.1"
 
 MOONCAKE_COMMIT=5474d9b2374ffb1092c6ba5a9bd6bb4865d0ac1f   # kvcache-ai/Mooncake main, 2026-11-06
+AZURE_COMMIT=215becdacba1ce682c7368642ce97d5a332de7a6      # Azure/AzurePublicDataset master, 2026-10-01 (CC-BY-4.0)
 
 # source|relative destination|URL
 FILES=(
   "mooncake|mooncake/conversation_trace.jsonl|https://raw.githubusercontent.com/kvcache-ai/Mooncake/$MOONCAKE_COMMIT/FAST25-release/traces/conversation_trace.jsonl"
   "mooncake|mooncake/toolagent_trace.jsonl|https://raw.githubusercontent.com/kvcache-ai/Mooncake/$MOONCAKE_COMMIT/FAST25-release/traces/toolagent_trace.jsonl"
+  "azure2023|azure2023/AzureLLMInferenceTrace_conv.csv|https://raw.githubusercontent.com/Azure/AzurePublicDataset/$AZURE_COMMIT/data/AzureLLMInferenceTrace_conv.csv"
 )
 
 expected_sum() {  # print the recorded hash of a relative path, or nothing
@@ -55,7 +59,7 @@ for a in "$@"; do
     --verify) verify_only=1 ;;
     --record) allow_unrecorded=1 ;;
     all) ;;
-    mooncake) wanted+=("$a") ;;
+    mooncake|azure2023) wanted+=("$a") ;;
     *) echo "unknown argument: $a" >&2; exit 2 ;;
   esac
 done

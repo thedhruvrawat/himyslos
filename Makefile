@@ -5,10 +5,10 @@ PY      := .venv/bin/python
 STAGE   := build/stage
 SLICES  := results/engine_e5/v3/slices/v3
 
-.PHONY: help setup test lint traces slices-check sim-small sim figures check all clean
+.PHONY: help setup test lint traces traces-azure slices-check sim-small sim figures check all clean
 
 help:
-	@echo "make setup | test | lint | traces | slices-check | sim-small | sim | figures | check | all | clean"
+	@echo "make setup | test | lint | traces | traces-azure | slices-check | sim-small | sim | figures | check | all | clean"
 
 ## Python environment with pinned dependencies (uv.lock; requirements.txt holds the same pins for pip).
 setup:
@@ -27,6 +27,12 @@ lint:
 traces:
 	bash traces/fetch.sh
 	$(PY) -I traces/prepare.py normalize mooncake_conversation mooncake_toolagent
+
+## Download the Azure 2023 conversation trace (pinned commit, SHA-256 checked) and normalize it to parquet. Needed only
+## for the Azure class cut-offs (proto/engine_shed/e14_plan.py) and for cutting Azure slices.
+traces-azure:
+	bash traces/fetch.sh azure2023
+	$(PY) -I traces/prepare.py normalize azure2023_conv
 
 ## Re-cut the 10 conversation-trace windows from the downloaded trace and compare them byte for byte with the
 ## shipped slices (needs `make traces`).
