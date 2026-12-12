@@ -15,8 +15,8 @@ paths match the ones the analysis scripts read, so the scripts run unchanged.
 | `engine_e0/diag/pairs_summary.txt` | hardware, A100, stock SGLang | The two-request experiment (medians of 5 repeats). | Figure 3 source, `scripts/check_numbers.py` |
 | `engine_e0/diag/buckets_diag.txt` | hardware, A100, stock SGLang | TTFT buckets of the missed requests. | Figure 4 source, `scripts/check_numbers.py` |
 | `engine_e13/score/e13.json` | hardware, A30 | Per segment p99 lateness of srpt-cap and the least-late-first tier, failures as `inf` (36 segments). | `report/final/build/make_tail_data.py` |
-| `engine_e13/calib/binding_share.json` | hardware, A30 | Share of send decisions with two or more ready requests, FIFO runs on one host. | `scripts/check_numbers.py` |
-| `report_sim/reference/cells.csv` | simulation | The simulator run behind Figures 11 and 12 (`configs/report_sim.yaml`), one row per load, order and window. Identical, cell by cell, to the two original runs. | `scripts/check_numbers.py` |
+| `engine_e13/calib/binding_share.json` | hardware, A30 | Share of send decisions with two or more ready requests, FIFO runs on one host. | not read by the submitted report |
+| `report_sim/reference/cells.csv` | simulation | The simulator run behind Figures 10 and 11 (`configs/report_sim.yaml`), one row per load, order and window. Identical, cell by cell, to the two original runs. | not read by the submitted report |
 
 Run names inside the files (for example `mh_reorder` for demotion and `cascade` for the least-late-first tier) are
 the runner's arm names; README.md maps them to the report's names.
