@@ -13,9 +13,9 @@
   :root { --bg: #0b0e12; --panel: #141920; --panel2: #1a2029; --line: #29313c; --text: #e8ecf1; --muted: #a3adba; }
   html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden;
     font-family: "Segoe UI", "Helvetica Neue", system-ui, -apple-system, Arial, sans-serif; color: var(--text); }
-  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
-  #cv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
-  #controls { position: absolute; left: 32px; right: 32px; top: 900px; display: flex; flex-direction: column; gap: 10px; font-size: 20px; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1176px; transform-origin: 0 0; }
+  #cv { position: absolute; left: 0; top: 0; width: 1920px; height: 1176px; }
+  #controls { position: absolute; left: 32px; right: 32px; top: 1000px; display: flex; flex-direction: column; gap: 10px; font-size: 20px; }
   .row { display: flex; align-items: center; gap: 12px; }
   .grp { display: flex; align-items: center; gap: 9px; background: var(--panel); border: 1px solid var(--line);
     border-radius: 0; padding: 7px 12px; }
@@ -28,15 +28,19 @@
   button:disabled { opacity: .4; cursor: default; }
   button.primary { background: #1f4f78; border-color: #3A93DB; min-width: 96px; font-weight: 600; }
   button.on { background: #234a6b; border-color: #3A93DB; }
-  input[type=range] { width: 128px; accent-color: #3A93DB; }
+  input[type=range] { width: 112px; accent-color: #3A93DB; }
   .grp, button, label.tog, .lab { white-space: nowrap; }
   input[type=number] { font: inherit; font-size: 19px; width: 76px; background: var(--panel2); color: var(--text);
     border: 1px solid #333d4a; border-radius: 0; padding: 3px 8px; }
   label.tog { display: flex; align-items: center; gap: 7px; cursor: pointer; color: var(--text); font-size: 19px; }
   label.tog input { width: 20px; height: 20px; accent-color: #3A93DB; }
-  #footer { position: absolute; left: 32px; right: 32px; top: 1044px; height: 30px; display: flex;
+  #footer { position: absolute; left: 32px; right: 32px; top: 1132px; height: 30px; display: flex;
     justify-content: space-between; align-items: center; font-size: 18px; color: var(--muted); }
   #footer .ill { color: var(--text); font-weight: 600; }
+  #links { position: absolute; left: 48px; top: 104px; display: flex; gap: 28px; font-size: 19px; }
+  #links a { color: #8cc4ff; text-decoration: none; border-bottom: 1px solid #3A93DB; }
+  #links a:hover { color: #e8ecf1; border-bottom-color: #e8ecf1; }
+  #links a.main { font-weight: 600; }
   kbd { font: inherit; font-size: 15px; border: 1px solid #3a4452; border-bottom-width: 2px; border-radius: 0;
     padding: 0 5px; color: var(--text); background: var(--panel2); }
   body.test { overflow: auto; background: #fff; color: #111; }
@@ -48,6 +52,11 @@
 <body>
 <div id="stage">
   <canvas id="cv"></canvas>
+  <nav id="links">
+    <a class="main" href="blog.html">Read the paper as a blog post</a>
+    <a href="https://github.com/thedhruvrawat/himyslos/blob/main/report/final/main.pdf">Paper (PDF)</a>
+    <a href="https://github.com/thedhruvrawat/himyslos">Code</a>
+  </nav>
   <div id="controls">
     <div class="row">
       <div class="grp">
@@ -610,9 +619,10 @@ const DEF = { seed: 1, load: 1.2, budget: 5, speedIdx: 4, cut: true, sizeScaled:
 const FONT = "'Segoe UI', system-ui, sans-serif";
 const f = (w, s) => `${w} ${s}px ${FONT}`;
 
-// layout, logical 1920x1080
-const B = { top: 110, h: 340, nodeY: 166, nodeH: 262 };                 // architecture band
-const R = { top: 512, h: 70, gap: 4, groupGap: 8, trackL: 770, trackR: 1140, sendX: 1180 }; // compact rows
+// layout, logical 1920x1176 (LH)
+const LH = 1176, PAD = 16;                                              // logical height, page margin in CSS px
+const B = { top: 152, h: 340, nodeY: 208, nodeH: 262 };                 // architecture band
+const R = { top: 580, h: 70, gap: 8, groupGap: 14, trackL: 770, trackR: 1140, sendX: 1180 }; // compact rows
 const S = { metV: 1336, metB: 1346, valV: 1560, valB: 1570, deadV: 1774, deadB: 1784 };   // stat columns in the rows
 const rowY = (i) => R.top + i * (R.h + R.gap) + (i >= 2 ? R.groupGap : 0); // FIFO and its wrapped lane sit together
 
@@ -817,7 +827,7 @@ function drawBand(ctx, now, dtWall) {
 /* ---------- compact rows: all six lanes, in base | ours pairs ---------- */
 function drawRows(ctx, now, dtWall) {
   const w = App.world;
-  const ly = R.top - 14;
+  const ly = R.top - 18;
   text(ctx, "DEADLINES MET", S.metV, ly, f(700, 18), C.muted, "right");
   text(ctx, "UTILITY DELIVERED", S.valV + 40, ly, f(700, 18), C.muted, "right");
   text(ctx, "DEAD WORK", S.deadV, ly, f(700, 18), C.muted, "right");
@@ -860,8 +870,8 @@ function drawRows(ctx, now, dtWall) {
 /* ---------- final scoreboard ---------- */
 function drawBoard(ctx) {
   const w = App.world, n = w.stream.list.length;
-  ctx.fillStyle = "rgba(6,8,11,0.84)"; ctx.fillRect(0, 100, 1920, 795);
-  const x0 = 200, x1 = 1720, y0 = 112, h = 772;
+  ctx.fillStyle = "rgba(6,8,11,0.84)"; ctx.fillRect(0, 140, 1920, 850);
+  const x0 = 200, x1 = 1720, y0 = 178, h = 772;
   rrect(ctx, x0, y0, x1 - x0, h, 22); ctx.fillStyle = "#121820"; ctx.fill(); ctx.strokeStyle = "#33404e"; ctx.lineWidth = 2; ctx.stroke();
   text(ctx, "Final scoreboard: utility delivered", x0 + 48, y0 + 58, f(700, 40), C.text);
   text(ctx, `Mean utility over all ${n} requests: 1 if the first token is in time, else exp(−lateness / class budget). Same requests in every lane.`, x0 + 48, y0 + 94, f(400, 20), C.muted);
@@ -901,7 +911,7 @@ function draw(wallNow, dtWall) {
   App.lastTs = wallNow;
   const cv = document.getElementById("cv"), ctx = cv.getContext("2d"), dpr = window.devicePixelRatio || 1;
   ctx.setTransform(App.scale * dpr, 0, 0, App.scale * dpr, 0, 0);
-  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, 1920, 1080);
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, 1920, LH);
   const w = App.world, now = w.now;
   harvestLogs(wallNow);
   // header
@@ -914,7 +924,7 @@ function draw(wallNow, dtWall) {
   text(ctx, `load ${App.p.load.toFixed(2)} (${pn ? ["", "light", "busy", "overload"][pn[0]] : "custom"}) · ${runTxt} · ${App.playing ? "playing" : "paused"} ${SPEEDS[App.speedIdx]}x`, 1872, 88, f(400, 19), C.muted, "right");
   drawBand(ctx, now, dtWall);
   // legend line between band and rows
-  const ly = B.top + B.h + 27; let lx = 48;
+  const ly = B.top + B.h + 36; let lx = 48;
   const fake = (cls, dl) => ({ size: 0.6, cls, tArr: 0, dl, t: 0 });
   const leg = (r, label, nowL, opts) => { drawChip(ctx, r, lx + 12, ly - 7, nowL, 1, 12, opts); text(ctx, label, lx + 32, ly, f(400, 19), C.muted); ctx.font = f(400, 19); lx += 32 + ctx.measureText(label).width + 28; };
   leg(fake(-1, 1), "green bar = slack left", 0.3);
@@ -1044,11 +1054,11 @@ function bindUI() {
 }
 
 function fit() {
-  const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  const s = Math.min((window.innerWidth - 2 * PAD) / 1920, (window.innerHeight - 2 * PAD) / LH);
   App.scale = s;
-  $("stage").style.transform = `translate(${(window.innerWidth - 1920 * s) / 2}px, ${(window.innerHeight - 1080 * s) / 2}px) scale(${s})`;
+  $("stage").style.transform = `translate(${(window.innerWidth - 1920 * s) / 2}px, ${(window.innerHeight - LH * s) / 2}px) scale(${s})`;
   const cv = $("cv"), dpr = window.devicePixelRatio || 1;
-  cv.width = Math.round(1920 * s * dpr); cv.height = Math.round(1080 * s * dpr);
+  cv.width = Math.round(1920 * s * dpr); cv.height = Math.round(LH * s * dpr);
   if (App.world) draw(App.lastTs, 1 / 60); // a resize clears the canvas; repaint at once
 }
 
